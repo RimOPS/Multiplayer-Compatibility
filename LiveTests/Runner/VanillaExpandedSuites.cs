@@ -291,9 +291,9 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
             return new JsonObject { ["set"] = set.DeepClone(), ["both"] = Arr(await WaitThings(t => Multiplier(t["smelter"]) == "1.5")) };
         }) { NeedsWindow = true },
         new("VEFP03", "Save/reload keeps the overclock", () => SaveReloadKeeps(("smelter", "overclockMultiplier"))) { NeedsWindow = true },
-        new("VEFP04", "Client overclocks a smelter at work and closes the window: it finishes sooner, at the same tick for both", OverclockAtWorkAsync),
-        new("VEFP05", "Host and client overclock the same smelter at work, each in their own window, and close them one after the other", OverclockTogetherAsync),
-        new("VEFP06", "Client overclocks a smelter at work and sets it back: the time left is as before", OverclockAndBackAsync),
+        new("VEFP04", "Client overclocks a smelter at work and closes the window: it finishes sooner, at the same tick for both", OverclockAtWorkAsync) { NeedsWindow = true },
+        new("VEFP05", "Host and client overclock the same smelter at work, each in their own window, and close them one after the other", OverclockTogetherAsync) { NeedsWindow = true },
+        new("VEFP06", "Client overclocks a smelter at work and sets it back: the time left is as before", OverclockAndBackAsync) { NeedsWindow = true },
     ];
 
     private async Task<JsonNode> OverclockAtWorkAsync()
