@@ -13,6 +13,14 @@ internal abstract class VehicleSuite(Peer hostPeer, Peer clientPeer, Cancellatio
 
     protected const double Tank = 80;
 
+    // Vehicle Framework works out the world's costs in the background, and logs errors when its game is replaced meanwhile.
+    protected override Task BeforeHostingAsync()
+    {
+        var request = new JsonObject { ["vehicle_world_ready"] = true };
+        return Until(async () => (bool)(await host.RequestAsync("state", "state", request.DeepClone().AsObject(), ct))["vehicle_world_ready"]!,
+            60, "Vehicle Framework did not finish the world's costs for vehicles");
+    }
+
     protected async Task LookAtColonyAsync()
     {
         await host.RequestAsync("look at colony", "looking_at_colony", [], ct);
