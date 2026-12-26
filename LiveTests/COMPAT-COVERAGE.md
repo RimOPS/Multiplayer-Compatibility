@@ -1,8 +1,8 @@
 # Multiplayer Compatibility coverage
 
-Of the 60 most subscribed Workshop items on 2026-12-20, **27** have a dedicated suite.
-Twenty-one exercise gameplay and six check loading only. The other 33 have suite tickets in the backlog.
-The 27 account for 63.3% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
+Of the 60 most subscribed Workshop items on 2026-12-20, **28** have a dedicated suite.
+Twenty-two exercise gameplay and six check loading only. The other 32 have suite tickets in the backlog.
+The 28 account for 64.1% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
 
 Use `multiplayer-compat-livetests --help` to list suites and `--suite <name>` to run one.
 See [Running it](README.md#running-it) for setup.
@@ -91,7 +91,7 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 51 | [Animals Logic](https://steamcommunity.com/sharedfiles/filedetails/?id=1098354593) | 351,261 | yes |  | [GitHub](https://github.com/quicksilverfox/RimworldMods) | `AnimalLogic.cs` | — | Suite RIMW-181 |
 | 52 | [Vanilla Persona Weapons Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2826922787) | 350,564 | yes | Royalty | [GitHub](https://github.com/Vanilla-Expanded/VanillaPersonaWeaponsExpanded) | `VanillaPersonaWeaponsExpanded.cs` | — | Suite RIMW-182 |
 | 53 | [Misc. Robots](https://steamcommunity.com/sharedfiles/filedetails/?id=724602224) | 340,715 | yes |  | [GitHub](https://github.com/HaploX1/RimWorld-Miscellaneous_Source) | `MiscRobots.cs` | — | Suite RIMW-183 |
-| 54 | [Vanilla Plants Expanded - Mushrooms](https://steamcommunity.com/sharedfiles/filedetails/?id=3006389281) | 335,800 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-Mushrooms) | `VanillaPlantsMushrooms.cs` | — | Suite RIMW-184 |
+| 54 | [Vanilla Plants Expanded - Mushrooms](https://steamcommunity.com/sharedfiles/filedetails/?id=3006389281) | 335,800 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-Mushrooms) | `VanillaPlantsMushrooms.cs` | vpe-mushrooms | Suite RIMW-184 |
 | 55 | [Vanilla Factions Expanded - Mechanoids](https://steamcommunity.com/sharedfiles/filedetails/?id=2329011599) | 335,152 | no |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Mechanoid) | `VanillaFactionsMechanoid.cs` | — | Suite RIMW-185 |
 | 56 | [Vanilla Factions Expanded - Medieval 2](https://steamcommunity.com/sharedfiles/filedetails/?id=3444347874) | 334,344 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Medieval2) | `VanillaFactionsMedieval2.cs` | — | Suite RIMW-186 |
 | 57 | [Designator Shapes](https://steamcommunity.com/sharedfiles/filedetails/?id=1235181370) | 330,941 | yes |  | [GitHub](https://github.com/merthsoft/designator-shapes) | `DesignatorShapes.cs` | designator-shapes (load) | — |
