@@ -33,7 +33,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         "1.7 port: https://github.com/UnlimitedHugs/RimworldHugsLib/pull/118");
 
     public static readonly ModRequirement VanillaExpandedFramework = new("oskarpotocki.vanillafactionsexpanded.core",
-        "Vanilla Expanded Framework", "https://github.com/Vanilla-Expanded/VanillaExpandedFramework");
+        "Vanilla Expanded Framework", "https://steamcommunity.com/sharedfiles/filedetails/?id=2023507013");
 
     /// <summary>A Vanilla Expanded mod, from the Vanilla-Expanded GitHub organization.</summary>
     public static ModRequirement VanillaExpanded(string packageId, string name, string repository) =>
@@ -52,9 +52,12 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
 
     /// <summary>
     /// Whether the host syncs its mod settings at the join, and how the client answers when its own differ (see
-    /// <see cref="MultiplayerSuite.Connect(ConfigSync)"/>). The join case's evidence holds the comparison.
+    /// <see cref="MultiplayerSuite.Connect"/>). The join case's evidence holds the comparison.
     /// </summary>
     protected virtual ConfigSync JoinConfigs => ConfigSync.Off;
+
+    /// <summary>Whether the game holds several colonies; the client then joins as a spectator.</summary>
+    protected virtual bool Multifaction => false;
 
     /// <summary>Window types whose open count each peer reports, and the peers must agree on.</summary>
     protected virtual string[] Windows => [];
@@ -65,7 +68,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     private List<ModCase> AllCases => modCases ??= CheckIds(
     [
         new($"{Prefix}-join", JoinConfigs == ConfigSync.Off ? "Host and direct join" : $"Host and direct join, config sync: {JoinConfigs}",
-            () => Connect(JoinConfigs)),
+            () => Connect(JoinConfigs, Multifaction)),
         new($"{Prefix}-compat", "Multiplayer Compatibility initializes on both peers", CompatInitialized),
         .. ModCases(),
     ]);
@@ -267,11 +270,20 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         });
     }
 
-    private async Task<JsonObject> Gui(Peer peer, JsonObject request)
+    private Task<JsonObject> Gui(Peer peer, JsonObject request)
+    {
+        return DrawnAsync(peer, "gui", "gui_set", request);
+    }
+
+    /// <summary>
+    /// Requests an action that answers once the peer's game has drawn, and is BLOCKED when the game draws nothing. The
+    /// action must reset the count that the harness's "gui status" reports.
+    /// </summary>
+    protected async Task<JsonObject> DrawnAsync(Peer peer, string action, string phase, JsonObject request)
     {
         try
         {
-            return await peer.RequestAsync("gui", "gui_set", request, ct);
+            return await peer.RequestAsync(action, phase, request, ct);
         }
         catch (TimeoutException)
         {
@@ -326,6 +338,34 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         }
     }
 
+    /// <summary>
+    /// Uses the controls of a mod's settings window on one peer, one in each draw, then closes it; see the use settings
+    /// action.
+    /// </summary>
+    protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
+        int idle = 0, bool hold = false, JsonObject? state = null)
+    {
+        var request = new JsonObject
+        {
+            ["mod"] = mod, ["idle"] = idle, ["hold"] = hold,
+            ["steps"] = new JsonArray(steps.Select(s => (JsonNode?)new JsonObject
+            {
+                ["control"] = s.Control, ["value"] = s.Value.DeepClone(),
+            }).ToArray()),
+        };
+        if (state != null)
+        {
+            request["state"] = state;
+        }
+
+        // The answer belongs to the event it came in; a case adds a copy to its evidence.
+        var used = (JsonObject)(await peer.RequestAsync("use settings", "settings_used", request, ct,
+            timeoutSeconds: 30)).DeepClone();
+        return (string?)used["missing"] is { } missing
+            ? throw new CaseFailure($"The settings window of {mod} drew no control \"{missing}\"", used)
+            : used;
+    }
+
     /// <summary>Calls a mod's static method with named things on both peers, through a synchronized command.</summary>
     protected async Task CallAsync(string type, string method, params string[] args)
     {
@@ -366,6 +406,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         await peer.RequestAsync("gizmo option", "gizmo_option", request, ct);
     }
 
+    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
     /// <summary>
     /// Runs the game at normal speed until the condition holds on the host's state report, then pauses. The peers are
     /// compared once paused, with WaitPeersAsync: while the game runs the client is a few ticks behind.
@@ -399,6 +440,37 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     }
 
     /// <summary>
+    /// Runs the game until it pauses itself, as soon as a condition of the test mod's run until action holds on the host. For
+    /// a case that acts on something while it still goes on: the pause of <see cref="RunUntilStateAsync"/> is a request after
+    /// the one that saw the condition, and by then a drive or a flight can be over. With "within" the wait also fails after
+    /// that many ticks.
+    /// </summary>
+    protected async Task RunUntilStoppedAsync(string until, JsonObject? with = null, string speed = "Normal", int timeoutSeconds = 180)
+    {
+        var request = with ?? [];
+        request["until"] = until;
+        request["speed"] = speed;
+        try
+        {
+            var stopped = await host.RequestAsync("run until", "run_stopped", request, ct, timeoutSeconds);
+            if ((bool?)stopped["late"] == true)
+            {
+                await WaitPair(p => p.All(MultiplayerAcceptance.Paused));
+                throw new CaseFailure($"The game did not reach this in {request["within"]} ticks: {request.ToJsonString()}");
+            }
+        }
+        catch (TimeoutException)
+        {
+            await host.RequestAsync("run until", "run_stopped", new JsonObject { ["until"] = "nothing" }, ct);
+            // A desync also stops the game; the failure then names it.
+            await WaitPair();
+            throw new CaseFailure($"The game did not reach this in {timeoutSeconds} s: {request.ToJsonString()}");
+        }
+
+        await WaitPair(p => p.All(MultiplayerAcceptance.Paused));
+    }
+
+    /// <summary>
     /// A step of a bill case, taken with the game paused: each peer's log from now, host first, and the host's tick.
     /// Only searches at or after the tick count, so nothing logged before the step can stand in for a search after it.
     /// </summary>
@@ -408,6 +480,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         return (tails, (int)(await host.SnapshotAsync(ct))["game_tick"]!);
     }
 
+    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
     /// <summary>
     /// Runs the game until each peer logs the worker's first ingredient search since the step that found ingredients
     /// and that the game tick or a command ran, not a player's interface, then pauses; a search a paused command runs
@@ -511,6 +584,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected Task Designate(Peer peer, string type, JsonObject? fields = null, string? at = null) =>
         peer.RequestAsync("designate", "designated", new JsonObject { ["type"] = type, ["fields"] = fields ?? [], ["at"] = at }, ct);
 
+    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
     /// <summary>Runs the game at normal speed until the condition holds on both peers, then pauses.</summary>
     protected async Task<JsonObject[]> RunUntil(Func<JsonObject, bool> condition, string[]? count = null, int timeoutSeconds = 120)
     {
@@ -525,6 +599,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         }
     }
 
+    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
     /// <summary>As RunUntil, with the condition on the named things' saved XML.</summary>
     protected Task<JsonObject[]> RunUntilThings(Func<Dictionary<string, XElement>, bool> condition, int timeoutSeconds = 120) =>
         RunUntil(i => condition(Saved(i)), timeoutSeconds: timeoutSeconds);

@@ -5,6 +5,15 @@ Each suite runs compat against one mod in two native RimWorld 1.7 games, a host 
 Multiplayer: it checks that compat initializes for the mod on both peers and logs no error while patching it, and
 its own cases press the mod's buttons, call its methods or use its designators on one peer and compare what the
 named things save on both. A sync patch that is missing changes only the presser's game, and the case fails.
+A case checks outcomes, not implementation details: what both games end up with (a pawn's position, a thing's saved
+fields, its designations, a map's settings), compared on both peers after a wait that polls for it. Don't assert
+which method ran, which job started or how long a step took: those break when the mod or the game reaches the same
+state another way, and they pass when the state still differs.
+A case that waits for something in the running game and then stops the game does both in one request:
+`RunUntilStoppedAsync` has the game pause itself as soon as the condition holds. Don't poll for the condition and send
+a separate pause after it: with slow requests, what the case waited for can be over by then. For example,
+`await RunUntilStoppedAsync("vehicle at", new JsonObject { ["x"] = 126 });` stops a vehicle on its way. A suite adds
+its own conditions to `StopConditions` in the test mod.
 A report lists the two setup cases as `<prefix>-join` and `<prefix>-compat`, such as `MT-join`, then the mod's own
 cases by the IDs their ticket gives them, from `MT01`.
 [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what they
@@ -26,7 +35,7 @@ version, or from `--mod <dir>`, which needs neither Steam nor a subscription.
 ```sh
 multiplayer-compat-livetests --help
 multiplayer-compat-livetests --suite common-sense
-multiplayer-compat-livetests --suite allow-tool --mod <HugsLib 1.7 port> --mod <Allow Tool 1.7 port>
+multiplayer-compat-livetests --suite hugslib --mod <HugsLib 1.7 port>
 ```
 
 Some cases change a field while its gizmo or window draws, where compat watches it, in a real OnGUI event. RimWorld
