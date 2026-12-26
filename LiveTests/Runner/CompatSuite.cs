@@ -300,6 +300,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// </summary>
     protected async Task<JsonObject> DrawnAsync(Peer peer, string action, string phase, JsonObject request)
     {
+        RequireDrawing(peer, action);
         try
         {
             return await peer.RequestAsync(action, phase, request, ct);
@@ -312,6 +313,16 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
                 throw new CaseBlocked($"the {peer.Role} game ran no OnGUI: its window was covered or minimized, "
                     + "and RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible");
             throw new CaseFailure($"{peer.Role} did not make the change: {status.ToJsonString()}");
+        }
+    }
+
+    // A headless game never draws, so there is nothing to wait for. A case marked with NeedsWindow does not get here.
+    private static void RequireDrawing(Peer peer, string action)
+    {
+        if (peer.Headless)
+        {
+            throw new CaseBlocked($"'{action}' waits for the {peer.Role} game to draw, and a headless game draws nothing. "
+                + "Run it without --headless");
         }
     }
 
@@ -364,6 +375,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
         int idle = 0, bool hold = false, JsonObject? state = null)
     {
+        RequireDrawing(peer, "use settings");
         var request = new JsonObject
         {
             ["mod"] = mod, ["idle"] = idle, ["hold"] = hold,

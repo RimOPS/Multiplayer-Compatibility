@@ -46,9 +46,10 @@ internal sealed class VanillaSocialInteractionsSuite : CompatSuite
         [
             new("VSIE01", "A prisoner's reputation turns bad just before the client rejoins; both peers have the new one, and a lesson then teaches alike",
                 ReputationAsync),
-            new("VSIE03", "Client switches off that colonists learn faster side by side; both peers follow", LearningAsync),
-            new("VSIE04", "Client switches the mod's inspirations off and on again; the same ones can occur on both peers", InspirationsAsync),
-            new("VSIE05", "Only the client looks at a prisoner's needs while their reputation changes; their mood stays the same on both peers", WatchedPrisonerAsync),
+            new("VSIE03", "Client switches off that colonists learn faster side by side; both peers follow", LearningAsync) { NeedsWindow = true },
+            new("VSIE04", "Client switches the mod's inspirations off and on again; the same ones can occur on both peers", InspirationsAsync) { NeedsWindow = true },
+            new("VSIE05", "Only the client looks at a prisoner's needs while their reputation changes; their mood stays the same on both peers",
+                WatchedPrisonerAsync) { NeedsWindow = true },
             new("VSIE06", "Client rejoins while two colonists build side by side; the time they have worked together goes on alike", BuildersAsync),
             new("VSIE07", "A colonist whose mood breaks vents to a friend instead; alike on both peers", VentAsync),
             // The last two: without the fixes the host's list of traits stays short, and the client cannot join any more.
