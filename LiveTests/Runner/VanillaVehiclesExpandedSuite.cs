@@ -61,7 +61,7 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
             new("VVE03", "Client cannot drive out of a closed garage, and can once the door is open; alike on both peers", DriveOutAsync),
             new("VVE04", "Client rejoins while one door opens and another is ordered open; both open on both peers", RejoinAsync),
             new("VVE05", "A vehicle brakes without the handbrake's damage; client switches that off, and both games have it off, also after the client joins again",
-                HandbrakeAsync),
+                HandbrakeAsync) { NeedsWindow = true },
             new("VVE06", "Client unloads the flamethrower into the tank, loads it from the tank and fires; both peers have the same fuel and shells",
                 FlamethrowerAsync),
             new("VVE07", "Client drives a vehicle to the refuelling pump; it takes the pump's fuel alike on both peers", PumpAsync),
