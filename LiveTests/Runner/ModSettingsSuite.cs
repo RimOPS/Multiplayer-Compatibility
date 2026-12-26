@@ -3,8 +3,6 @@ using System.Xml.Linq;
 
 namespace LiveTests.Runner;
 
-// TODO RIMW-303: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Mod settings that change the simulation. The client starts with settings of its own and takes the host's through
 /// Multiplayer's config sync at the join, so after its restart each setting's effect is equal on both peers (part a of
@@ -48,8 +46,8 @@ internal sealed class ModSettingsSuite : CompatSuite
     private const string ChemfuelKey = "refiningSkillLearnFactor";
     private const string ChemfuelFactor = "0.2";
 
-    // Wall-clock seconds a case lets a worker reach its job at normal speed.
-    private const int WorkSeconds = 180;
+    // Ticks a case lets a worker reach its job: three minutes at normal speed.
+    private const int WorkTicks = 10800;
 
     // Common Sense's separate meals only turns a stack RimWorld allows into one it refuses. It refuses human meat,
     // which vanilla's HumanMeat merge tag already keeps apart, and ingredients whose meat has a negative "ate as
@@ -479,8 +477,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
 
         // The need follows what the pawn sees every 150 ticks: two rounds.
-        var tick = (int)(await host.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct))["tick"]!;
-        await RunUntilStateAsync(state, r => (int)r["tick"]! >= (tick + 300), 60);
+        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 300 }, "Ultrafast");
         var later = await WaitPeersAsync(state, []);
         evidence["later"] = Arr(later);
         RequireUntweakedRoom(later, clean, evidence);
@@ -666,9 +663,10 @@ internal sealed class ModSettingsSuite : CompatSuite
         var before = (await WaitPeersAsync(state, []))[0]["state"]!.AsObject();
         var after = await NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStateAsync(state,
-                r => (Experience(r, cutter, "Artistic") > Experience(before, cutter, "Artistic"))
-                    || (Experience(r, cutter, "Crafting") > Experience(before, cutter, "Crafting")), 180);
+            await RunUntilStoppedAsync("learned", new JsonObject
+            {
+                ["pawn"] = cutter, ["skills"] = new JsonArray("Artistic", "Crafting"), ["within"] = WorkTicks,
+            }, "Ultrafast");
             return await WaitPeersAsync(state, []);
         });
         var evidence = new JsonObject { ["before"] = before.DeepClone(), ["after"] = Arr(after) };
@@ -835,10 +833,12 @@ internal sealed class ModSettingsSuite : CompatSuite
             await WaitSettingAsync(DestroyItem, "instantDestruction", "True");
         }
 
-        JsonObject[] running, after;
+        JsonObject[] after;
         try
         {
-            running = await RunUntil(i => !Spawned(i, item) || (Health(i, item) < start), timeoutSeconds: WorkSeconds);
+            // At normal speed: a damaged item is gone after some 1500 ticks, and the pause comes a few updates late.
+            await RunUntilStoppedAsync("damaged", new JsonObject { ["thing"] = item, ["within"] = WorkTicks },
+                timeoutSeconds: 300);
             after = await WaitInspect();
         }
         catch (Exception e) when (e is CaseFailure or TimeoutException)
@@ -866,7 +866,6 @@ internal sealed class ModSettingsSuite : CompatSuite
         return new JsonObject
         {
             ["set"] = set?.DeepClone(), ["start_hit_points"] = start, ["hit_points"] = Health(after[0], item),
-            ["running"] = Arr(running),
         };
     }
 
@@ -1063,29 +1062,26 @@ internal sealed class ModSettingsSuite : CompatSuite
         var (spot, cell) = await SpotAsync("a");
         var visitor = await VisitorAsync("a", spot);
         var state = new JsonObject { ["lords"] = new JsonArray(visitor) };
-        // The spot moves a lord on the first tick after it came, on both peers: by the tick the host's lord moves, the
-        // client's has moved too, unless its setting is off. Each peer's own report at that tick is compared, before a
-        // desync the divergence leads to can stop the client or hold the host.
-        var moved = await RunUntilStateAsync(state, r => ChillSpot(r, visitor) == cell, 60);
-        var own = await OwnStatesAtHostTickAsync(state);
-        var spots = own.Select(r => ChillSpot(r, visitor)).ToArray();
-        var evidence = new JsonObject { ["spot"] = cell, ["moved"] = moved.DeepClone(), ["own"] = Arr(own) };
-        if (spots[0] != spots[1])
+        // The spot moves a lord on the first tick after it came, on both peers, unless the client's setting is off.
+        var moved = await NamingDivergenceAsync(state, async () =>
         {
-            throw new CaseFailure($"Peers differ: lords.{visitor}.chill_spot: host {spots[0]}, client {spots[1]}, at "
-                + $"the host's tick {own[0]["tick"]} (the client's {own[1]["tick"]})", evidence);
-        }
-
-        evidence["state"] = Arr(await RunOnAsync(state, (int)own[0]["tick"]!));
+            await RunUntilStoppedAsync("chill spot", new JsonObject
+            {
+                ["visitor"] = visitor, ["at"] = spot, ["within"] = 600,
+            }, "Ultrafast");
+            return await WaitPeersAsync(state, [], r => ChillSpot(r["state"]!.AsObject(), visitor) == cell);
+        });
+        var evidence = new JsonObject { ["spot"] = cell, ["moved"] = Arr(moved) };
+        evidence["state"] = Arr(await RunOnAsync(state));
         return evidence;
     }
 
-    // 120 ticks after the tick, so a peer that moves a lord later has done it too.
-    private Task<JsonObject[]> RunOnAsync(JsonObject state, int tick)
+    // 120 ticks on, so a peer that moves a lord later has done it too.
+    private Task<JsonObject[]> RunOnAsync(JsonObject state)
     {
         return NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStateAsync(state, r => (int)r["tick"]! >= (tick + 120), 60);
+            await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 120 }, "Ultrafast");
             return await WaitPeersAsync(state, []);
         });
     }
@@ -1100,8 +1096,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         var state = new JsonObject { ["lords"] = new JsonArray(visitor) };
         var start = await WaitPeersAsync(state, []);
         var before = ChillSpot(start[0]["state"]!.AsObject(), visitor);
-        var tick = (int)(await host.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct))["tick"]!;
-        var pair = await RunOnAsync(state, tick);
+        var pair = await RunOnAsync(state);
         var evidence = new JsonObject { ["spot"] = cell, ["set"] = used, ["chill_spot"] = before, ["state"] = Arr(pair) };
         foreach (var peer in pair)
         {
@@ -1145,28 +1140,6 @@ internal sealed class ModSettingsSuite : CompatSuite
     private static string[] Built(JsonObject report)
     {
         return report["state"]!["built"]!["TradingSpot"]!.AsArray().Select(b => (string)b!).ToArray();
-    }
-
-    /// <summary>
-    /// Each peer's own state report with the game paused, host first: the client's once it has caught up with the tick
-    /// the host paused at, or, when it stopped before that tick (a desync stops it), where it stopped. Unlike
-    /// WaitPeersAsync, a desynced client is still read.
-    /// </summary>
-    private async Task<JsonObject[]> OwnStatesAtHostTickAsync(JsonObject state, int timeoutSeconds = 15)
-    {
-        var onHost = await host.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct);
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        while (true)
-        {
-            var onClient = await client.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct);
-            if (((int)onClient["tick"]! >= (int)onHost["tick"]!) || (DateTime.UtcNow >= deadline))
-            {
-                return [onHost, onClient];
-            }
-
-            await Task.Delay(200, ct);
-        }
-
     }
 
     private async Task<JsonObject> CookLimitOffAsync()
@@ -1216,10 +1189,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             }, ct);
             // A stove spawned while paused gets power once the game runs; unpowered, it offers its cook no job.
             await SpawnPowered((stove, "ElectricStove"));
-            await host.InvokeAsync("resume", ct);
-            await WaitPeersAsync(null, [(stove, "PowerComp.PowerOn")],
-                r => ReadValue(r, stove, "PowerComp.PowerOn") == "True", 60);
-            await host.InvokeAsync("pause", ct);
+            await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = stove, ["within"] = 2500 }, "Ultrafast");
             // While the game ran, a pawn may have put potatoes of its own on the map, which the cook could take.
             await host.RequestAsync("destroy", "destroyed", new JsonObject
             {
@@ -1240,7 +1210,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             {
                 ["on"] = stove, ["recipe"] = "CookMealSimple", ["pawn"] = cook, ["only"] = "RawPotatoes",
             }, ct);
-            var searches = await NextBillSearchAsync(step, cook, WorkSeconds);
+            var searches = await CookSearchesAsync(step, cook);
             var evidence = new JsonObject
             {
                 ["set"] = set, ["home"] = home["state"]?["home"]?.DeepClone(),
@@ -1268,6 +1238,37 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             await RestoreOnBothAsync(CommonSense, "prefer_spoiling_ingredients", preferSpoiling);
         }
+    }
+
+    // Runs the game until the cook has searched for ingredients, and returns each peer's first search since the step,
+    // host first. Different picks can desync the game before it pauses; the picks then say more than the desync.
+    private async Task<JsonObject[]> CookSearchesAsync((LogTail[] Tails, int Tick) step, string cook)
+    {
+        Exception? stopped = null;
+        try
+        {
+            await RunUntilStoppedAsync("bill search", new JsonObject
+            {
+                ["pawn"] = cook, ["since"] = step.Tick, ["within"] = WorkTicks,
+            }, "Ultrafast");
+            // At the same tick, so the client has made the host's searches too.
+            await WaitPeersAsync([], []);
+        }
+        catch (Exception e) when (e is CaseFailure or TimeoutException)
+        {
+            stopped = e;
+        }
+
+        var found = step.Tails.Select(t => BillSearches.First(t.ReadNewLines(), cook, step.Tick)).ToArray();
+        if (found is [{ } onHost, { } onClient]
+            && (stopped == null || BillSearches.Pick(onHost) != BillSearches.Pick(onClient)))
+        {
+            return [onHost, onClient];
+        }
+
+        throw new CaseFailure($"{stopped?.Message ?? "The game stopped"}; {cook}'s first search: host "
+            + $"{found[0]?.ToJsonString() ?? "none"}, client {found[1]?.ToJsonString() ?? "none"}",
+            (stopped as CaseFailure)?.Evidence);
     }
 
     private async Task SpawnRottingAsync(string name, string near, int distance, float rot)
