@@ -191,7 +191,7 @@ including the Smarter Construction cache fix (`ebee5cc`) and the Performance Opt
 | vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 | misc-training | Repair changed the shooting range and its home-area cell on one peer. Auto-rearm also changed locally. The current cases are MT01 and MT02. | RIMW-41 (`7cfcf7c`) |
 | replace-stuff | The replace designator lost the chosen material. Fog checks depended on the viewed map and local toggle. Bridge cancellation read the local selection. A join could lose shelf storage settings. | RIMW-94 through RIMW-98 (`c6c74c8`) |
-| roads-of-the-rim | Compat had no patch for the mod. A construction site, its planned road, stopping work and removing a site changed only the game of the player who clicked (RR01 to RR03). Asking an ally for help (RR04) was equal already, because Multiplayer syncs the choices in the comms dialog. RR05 to RR11 cover the planning, the mod's settings and a day of work | RIMW-261 |
+| roads-of-the-rim | Compat had no patch for the mod. A construction site, its planned road, stopping work and removing a site changed only the game of the player who clicked (RR01 to RR03). Asking an ally for help (RR04) was equal already, because Multiplayer syncs the choices in the comms dialog. A player who joined during such a call broke it, though: Multiplayer did not save the mod's choices. RR05 to RR11 cover the planning, the mod's settings and a day of work | RIMW-261 |
 
 ## Adding a suite
 

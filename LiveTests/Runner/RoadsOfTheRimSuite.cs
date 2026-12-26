@@ -6,7 +6,7 @@ namespace LiveTests.Runner;
 /// Roads of the Rim: a caravan's construction site, the road picked in the construction menu, stopping and removing it,
 /// an ally's help from the comms console, two players who plan at once, and the mod's settings. Each case lays out its
 /// own caravan, and RR03 and RR04 a site that both peers have, so a case fails for what it tests rather than for an
-/// earlier step.
+/// earlier step. The builders need no rest, so the time of day changes nothing, except in RR11.
 /// </summary>
 internal sealed class RoadsOfTheRimSuite : CompatSuite
 {
@@ -57,7 +57,8 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         [
             new("RR01", "Client adds a construction site from a caravan; both peers have it with the same ID", AddSiteAsync),
             new("RR03", "Client stops work on a site, then the host removes it", StopAndRemoveAsync),
-            new("RR04", "Client asks an ally for help from the comms console; the help and its work are equal", AskForHelpAsync),
+            new("RR04", "Client asks an ally for help from the comms console; the help and its work are equal, and so is help "
+                + "asked for after a rejoin during the call", AskForHelpAsync),
             new("RR05", "Client plans a road of two tiles and ends with a right click; the caravan builds both", BuildTwoTilesAsync),
             new("RR06", "Esc, and a click on the site, end the client's planning", EndPlanningAsync),
             new("RR07", "Both players plan a road at once; the client's end leaves the host's plan open", PlanAtOnceAsync),
@@ -165,8 +166,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await LayOutAsync("helped builders", DirtPath);
         await host.RequestAsync("colonist", "spawned", new JsonObject { ["name"] = Negotiator, ["work"] = new JsonArray("Warden") }, ct);
         await SpawnPowered((CommsConsole, "CommsConsole"));
-        // The console takes a moment to get its power.
-        await RunTicksAsync(120);
+        await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = CommsConsole });
         await CallAllyAsync();
         await AskForSiteAsync();
         var asked = await WaitRoadsAsync(r => Sites(r).Any(s => s["help_from"] is not null) && IsHelping(r));
@@ -189,6 +189,9 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await WaitPlayerAsync(client, "the end of the call", p => p["comms"] is null);
         await client.RequestAsync("road cooldown over", "road_cooldown_over", [], ct);
         await CallAllyAsync();
+        // The client's game is loaded again during the call, and has not looked for the settlements around the site since.
+        evidence["join"] = await WarmJoinAsync();
+        await WaitPlayerAsync(client, "the comms dialog after the rejoin", p => p["comms"] is not null);
         await AskForSiteAsync();
         evidence["asked again"] = Arr(await WaitRoadsAsync(r => Sites(r).Any(s => s["help_from"] is not null) && IsHelping(r)));
         return evidence;
@@ -231,19 +234,31 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
     private async Task<JsonNode> WorkADayAsync()
     {
         const string caravan = "day builders";
-        await LayOutAsync(caravan, wood: Wood);
+        // This builder rests at night. From the evening on, the wood lasts into the next morning.
+        await LayOutAsync(caravan, wood: Wood, rests: true);
+        await RunUntilStoppedAsync("evening", new JsonObject { ["caravan"] = caravan }, "Ultrafast", timeoutSeconds: 1200);
         await StartPlanAsync(client, caravan, DirtRoad);
         await ClickNextTileAsync(client, 1);
         await EndPlanAsync(client, "right click");
         await WaitRoadsAsync(r => Sites(r).Count == 1 && Legs(r).Count == 1 && IsWorking(r) && WoodCarried(r) == Wood);
         var evidence = new JsonObject();
+        int? woodAtNight = null;
+        var woodLeft = Wood;
         for (var part = 1; part <= DayParts; part++)
         {
             await RunTicksAsync(DayTicks / DayParts);
-            evidence[$"after {part} of {DayParts} parts of a day"] = Arr(await WaitRoadsAsync(r => WoodCarried(r) < Wood));
+            var state = await WaitRoadsAsync(r => WoodCarried(r) < Wood);
+            evidence[$"after {part} of {DayParts} parts of a day"] = Arr(state);
+            woodLeft = WoodCarried(state[0]);
+            if (IsResting(state[0]))
+            {
+                woodAtNight = woodLeft;
+            }
         }
 
-        return evidence;
+        return woodLeft < woodAtNight
+            ? evidence
+            : throw new CaseFailure("The caravan did not stop for the night and go on in the morning", evidence);
     }
 
     private async Task<JsonNode> EndPlanningAsync()
@@ -402,7 +417,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         }
     }
 
-    private async Task LayOutAsync(string caravan, string? road = null, int wood = 0, bool work = false)
+    private async Task LayOutAsync(string caravan, string? road = null, int wood = 0, bool work = false, bool rests = false)
     {
         await host.InvokeAsync("pause", ct);
         // An earlier case's button left a player at the world.
@@ -417,6 +432,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
             ["road"] = road,
             ["wood"] = wood,
             ["work"] = work,
+            ["rests"] = rests,
         }, ct);
         await WaitRoadsAsync(r => Roads(r)["caravans"]!.AsObject().Count == 1 && Sites(r).Count == (road == null ? 0 : 1)
             && IsWorking(r) == work);
@@ -483,6 +499,12 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
     private static bool IsWorking(JsonObject state)
     {
         return Workers(state) > 0;
+    }
+
+    // Stopped for the night, to go on with the work in the morning.
+    private static bool IsResting(JsonObject state)
+    {
+        return Roads(state)["caravans"]!.AsObject().Any(c => (bool)c.Value!["work_on_wake_up"]!);
     }
 
     private static int Workers(JsonObject state)

@@ -55,6 +55,10 @@ internal class RoadsOfTheRim
     private static FastInvokeHandler _finaliseSite;
     private static FastInvokeHandler _actionOnTile;
 
+    // A faction's help with a site.
+    private static FastInvokeHandler _factionsHelp;
+    private static FastInvokeHandler _startHelping;
+
     public RoadsOfTheRim(ModContentPack mod)
     {
         var modType = AccessTools.TypeByName(ModType);
@@ -73,6 +77,8 @@ internal class RoadsOfTheRim
         _getCost = Handler(AccessTools.DeclaredMethod(_siteCompType, "GetCost"));
         _setCosts = Handler(AccessTools.DeclaredMethod(_siteCompType, "SetCosts"));
         _finaliseSite = Handler(AccessTools.DeclaredMethod(modType, "FinaliseConstructionSite"));
+        _factionsHelp = Handler(AccessTools.PropertyGetter(modType, "FactionsHelp"));
+        _startHelping = Handler(AccessTools.DeclaredMethod(Namespace + "WorldComponent_FactionRoadConstructionHelp:StartHelping"));
 
         MP.RegisterSyncMethod(caravanCompType, "StartWorking");
         MP.RegisterSyncMethod(caravanCompType, "StopWorking");
@@ -110,6 +116,8 @@ internal class RoadsOfTheRim
         MpCompat.harmony.Patch(actionOnTile, prefix: new HarmonyMethod(typeof(RoadsOfTheRim), nameof(PreActionOnTile)));
         MpCompat.harmony.Patch(AccessTools.DeclaredMethod(legType, "Target"),
             prefix: new HarmonyMethod(typeof(RoadsOfTheRim), nameof(PreTarget)));
+
+        AllowSavedChoices();
     }
 
     #region Settings
@@ -364,6 +372,41 @@ internal class RoadsOfTheRim
 
     #endregion
 
+    #region Faction help
+
+    // Multiplayer saves an open comms dialog for a player who joins, and then only takes choices from the types it lists.
+    private static void AllowSavedChoices()
+    {
+        var allowed = AccessTools.StaticFieldRefAccess<Type[]>(
+            AccessTools.DeclaredField("Multiplayer.Client.DelegateSerialization:allowedDeclaringTypes"));
+        allowed() = [.. allowed(), typeof(RoadsOfTheRim)];
+    }
+
+    // The mod's choice of a site keeps the faction and the negotiator in a second object, which Multiplayer does not save.
+    [MpCompatPostfix(ModType, "HelpRoadConstruction")]
+    private static void PostHelpRoadConstruction(Faction faction, Pawn negotiator, DiaOption __result)
+    {
+        if (!MP.IsInMultiplayer || __result.link == null)
+        {
+            return;
+        }
+
+        foreach (var option in __result.link.options)
+        {
+            if (option.action?.Target is { } choice
+                && AccessTools.DeclaredField(choice.GetType(), "site")?.GetValue(choice) is WorldObject site)
+            {
+                option.action = AskForHelp(faction, site, negotiator);
+            }
+        }
+    }
+
+    // All that the choice needs is in one object.
+    private static Action AskForHelp(Faction faction, WorldObject site, Pawn negotiator)
+    {
+        return () => _startHelping(_factionsHelp(null), faction, site, negotiator);
+    }
+
     // The mod looks for the settlements around a site once and does not save them. A player whose game was loaded since
     // then would get another travel time for a faction's help, so each question in the simulation looks again.
     [MpCompatPrefix(SiteType, "ClosestSettlementOfFaction")]
@@ -374,4 +417,17 @@ internal class RoadsOfTheRim
             ___listOfSettlements = null;
         }
     }
+
+    // The mod writes the text about those settlements only when it has not looked for them yet. A player who joined while
+    // a call to a faction was open has them without the text, and the mod fails when that call asks for help.
+    [MpCompatPrefix(SiteType, "FullName")]
+    private static void PreFullName(ref object ___listOfSettlements, string ___NeighbouringSettlementsDescription)
+    {
+        if (MP.IsInMultiplayer && ___NeighbouringSettlementsDescription == null)
+        {
+            ___listOfSettlements = null;
+        }
+    }
+
+    #endregion
 }

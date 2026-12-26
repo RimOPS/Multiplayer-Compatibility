@@ -33,6 +33,8 @@ public static partial class Actions
     // The road whose button in the construction menu gets a click the next time the menu draws it.
     private static string _roadToPick;
 
+    private static HediffDef _noRest;
+
     private static void RegisterRoads()
     {
         if (AccessTools.TypeByName(RoadCaravanComp) == null)
@@ -52,16 +54,40 @@ public static partial class Actions
             var site = NamedWorldObject(RoadSiteName).ID;
             return () => WorldObjectById(site) == null;
         };
+        // One to two hours before "caravan" rests for the night.
+        StopConditions["evening"] = request =>
+        {
+            var tile = NamedWorldObject(Str(request, "caravan")).Tile;
+            return () => CaravanNightRestUtility.LeftNonRestTicksAt(tile) is >= GenDate.TicksPerHour and <= 2 * GenDate.TicksPerHour;
+        };
+        // The game's own defs are not loaded yet.
+        LongEventHandler.ExecuteWhenFinished(AddNoRest);
         GuiHarmony.Patch(AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonImage),
             [typeof(Rect), typeof(Texture2D), typeof(bool), typeof(string)]),
             postfix: new HarmonyMethod(typeof(Actions), nameof(ClickRoadButton)));
     }
 
+    // Taking the need away is not enough: the game gives it back to a new colonist.
+    private static void AddNoRest()
+    {
+        _noRest = new HediffDef
+        {
+            defName = "LiveTestsNoRest",
+            label = "needs no rest",
+            description = "A live test's builder who works day and night.",
+            hediffClass = typeof(Hediff),
+            isBad = false,
+            stages = [new HediffStage { disablesNeeds = [NeedDefOf.Rest] }],
+        };
+        DefDatabase<HediffDef>.Add(_noRest);
+    }
+
     /// <summary>
     /// Clears the caravans, construction sites and built roads of earlier cases, then forms "caravan" on every peer: one
-    /// colonist with construction skill 10, food and "wood" logs. With "road", a RoadDef, a site named "site" stands on
-    /// the caravan's tile with a leg to the neighbouring tile, and with "work" the caravan works on it. With "beside"
-    /// nothing is cleared, and the caravan stands on that neighbouring tile. For example
+    /// colonist with construction skill 10, food and "wood" logs, who needs no rest unless "rests" is set, so that the
+    /// caravan also works at night. With "road", a RoadDef, a site named "site" stands on the caravan's tile with a leg to
+    /// the neighbouring tile, and with "work" the caravan works on it. With "beside" nothing is cleared, and the caravan
+    /// stands on that neighbouring tile. For example
     /// {"caravan": "crew", "road": "DirtRoadBuilt", "wood": 60, "work": true}.
     /// </summary>
     [DebugAction(Category, "Live: road layout", allowedGameStates = AllowedGameStates.Playing)]
@@ -70,11 +96,12 @@ public static partial class Actions
         var request = Request();
         var road = Str(request, "road");
         Require((road == null) || (DefDatabase<RoadDef>.GetNamedSilentFail(road) != null), $"Unknown road {road}");
-        RoadLayout(Str(request, "caravan"), road, Int(request, "wood", 0), Flag(request, "work"), Flag(request, "beside"));
+        RoadLayout(Str(request, "caravan"), road, Int(request, "wood", 0), Flag(request, "work"), Flag(request, "beside"),
+            Flag(request, "rests"));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void RoadLayout(string caravanName, string road, int wood, bool work, bool beside)
+    public static void RoadLayout(string caravanName, string road, int wood, bool work, bool beside, bool rests)
     {
         RequireSynchronized("Laying out a caravan and a site must be synchronized");
         if (!beside)
@@ -89,6 +116,11 @@ public static partial class Actions
         if (wood > 0)
         {
             GiveNamed(builder, "WoodLog", wood, null);
+        }
+
+        if (!rests)
+        {
+            NamedPawn(builder).health.AddHediff(_noRest);
         }
 
         MakeCaravan(caravanName, [builder]);
