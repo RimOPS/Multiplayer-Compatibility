@@ -271,6 +271,29 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     }
 
     /// <summary>
+    /// Requests an action that answers once the peer's game has drawn, and is BLOCKED when the game draws nothing. The
+    /// action must reset the count that the harness's "gui status" reports. For an action whose request "gui status"
+    /// does not know, so that it never reports it as waiting; the harness's WaitDrawn needs that.
+    /// </summary>
+    protected async Task<JsonObject> DrawnAsync(Peer peer, string action, string phase, JsonObject request)
+    {
+        try
+        {
+            return await peer.RequestAsync(action, phase, request, ct);
+        }
+        catch (TimeoutException)
+        {
+            var status = await peer.EventAsync("gui status", "gui_status", ct);
+            // RimWorld 1.7's engine runs no OnGUI for a window that is not shown.
+            if ((int?)status["events"] == 0)
+                throw new CaseBlocked($"the {peer.Role} game drew nothing: 0 OnGUI events while '{action}' waited. "
+                    + "RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible, the session "
+                    + "unlocked and the display on, and run the suite again");
+            throw new CaseFailure($"{peer.Role} did not make the change: {status.ToJsonString()}");
+        }
+    }
+
+    /// <summary>
     /// Clears the ground around a named thing on both peers, so a fixture that needs open ground has it on whatever
     /// map the game generated.
     /// </summary>
@@ -416,7 +439,8 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>
     /// Runs the game until it pauses itself, as soon as a condition of the test mod's run until action holds on the host. For
     /// a case that acts on something while it still goes on: the pause of <see cref="RunUntilStateAsync"/> is a request after
-    /// the one that saw the condition, and by then a drive or a flight can be over.
+    /// the one that saw the condition, and by then a drive or a flight can be over. With "within" the wait also fails after
+    /// that many ticks.
     /// </summary>
     protected async Task RunUntilStoppedAsync(string until, JsonObject? with = null, string speed = "Normal", int timeoutSeconds = 180)
     {
@@ -425,7 +449,12 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         request["speed"] = speed;
         try
         {
-            await host.RequestAsync("run until", "run_stopped", request, ct, timeoutSeconds);
+            var stopped = await host.RequestAsync("run until", "run_stopped", request, ct, timeoutSeconds);
+            if ((bool?)stopped["late"] == true)
+            {
+                await WaitPair(p => p.All(MultiplayerAcceptance.Paused));
+                throw new CaseFailure($"The game did not reach this in {request["within"]} ticks: {request.ToJsonString()}");
+            }
         }
         catch (TimeoutException)
         {
