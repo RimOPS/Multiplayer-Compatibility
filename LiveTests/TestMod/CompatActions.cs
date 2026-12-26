@@ -28,10 +28,13 @@ public static partial class Actions
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();
+        RegisterSocial();
         RegisterHauling();
         RegisterAllowTool();
         RegisterFarming();
         RegisterPower();
+        RegisterTraits();
+        RegisterMinimap();
         RegisterVehicles();
         RegisterRoads();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
