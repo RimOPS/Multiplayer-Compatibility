@@ -55,20 +55,22 @@ internal sealed class VanillaBrewingExpandedSuite : CompatSuite
         [
             new("VBE01", "Client orders a colonist to drink a cocktail; its effects, joy and inspiration are alike on both peers", CocktailAsync),
             new("VBE02", "Of 200 cocktails under fixed seeds, the same ones inspire on both peers, and again when repeated", CocktailSeriesAsync),
-            new("VBE03", "A colonist drinks soda while only the client watches their needs; its effect is the same on both peers", WatchedSodaAsync),
+            // Without a drawn interface nobody looks at the tab: the case would pass and show nothing.
+            new("VBE03", "A colonist drinks soda while only the client watches their needs; its effect is the same on both peers", WatchedSodaAsync) { NeedsWindow = true },
             new("VBE04", "Client chooses another quality for ambrandy, before and while it ferments; quality and time left are alike", QualityAsync),
             new("VBE05", "Client copies a still's processes to another by the button and by the tab; count, repeat mode and quality arrive on both peers",
-                PasteAsync),
+                PasteAsync) { NeedsWindow = true },
             new("VBE06", "Client takes ambrandy out early; a colonist fetches bottles of the same quality on both peers", ExtractAsync),
             new("VBE07", "Client orders masterwork ambrandy drunk, which inspires creativity, and then excellent, which does not; alike on both peers",
                 InspirationAsync),
-            new("VBE08", "Client sets a process to repeat forever, then back with plus and with minus; alike on both peers", RepeatAsync),
+            new("VBE08", "Client sets a process to repeat forever, then back with plus and with minus; alike on both peers", RepeatAsync) { NeedsWindow = true },
             new("VBE09", "Client rejoins while ambrandy ferments and a colonist has had a cocktail; both go on alike", RejoinAsync),
+            // Without a drawn interface nobody looks at the tab: the case would pass and show nothing.
             new("VBE10", "Only the client looks at a cask with two processes; it changes to the one with ingredients at the same time on both peers",
-                WatchedCaskAsync),
-            new("VBE11", "Client moves a cask's process down, suspends and resumes one, and deletes both; alike on both peers", ButtonsAsync),
+                WatchedCaskAsync) { NeedsWindow = true },
+            new("VBE11", "Client moves a cask's process down, suspends and resumes one, and deletes both; alike on both peers", ButtonsAsync) { NeedsWindow = true },
             new("VBE12", "Client pastes over a still at work and then cancels the old process; its ingredients come back on both peers",
-                CancelAfterPasteAsync),
+                CancelAfterPasteAsync) { NeedsWindow = true },
         ];
     }
 
