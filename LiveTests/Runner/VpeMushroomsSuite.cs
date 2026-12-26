@@ -7,7 +7,7 @@ internal sealed class VpeMushroomsSuite(Peer hostPeer, Peer clientPeer, Cancella
 {
     private const string ModId = "vanillaexpanded.vplantsemushrooms";
     private const string DefaultCrop = "VPE_Plant_Timbercap";
-    private const string NewCrop = "VPE_Plant_Glowcap";
+    private const string NewCrop = "VPE_Plant_Redcap";
 
     public static readonly SuiteDefinition Definition = MultiplayerSuite.Define(
         "vpe-mushrooms", "Vanilla Plants Expanded - Mushrooms growing zones",
@@ -29,7 +29,7 @@ internal sealed class VpeMushroomsSuite(Peer hostPeer, Peer clientPeer, Cancella
     [
         new("VPEM01", "Client draws two adjacent mushroom zones", DrawAsync),
         new("VPEM02", "Client disables cutting, then sowing, on the first zone only", DisableAsync),
-        new("VPEM03", "Client chooses glowcap and both zones survive save/reload", CropAsync),
+        new("VPEM03", "Client chooses redcap and both zones survive save/reload", CropAsync),
         new("VPEM04", "Client restores cutting and sowing separately after reload", RestoreAsync),
     ];
 
