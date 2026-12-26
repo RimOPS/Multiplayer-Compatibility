@@ -644,7 +644,8 @@ internal sealed class ModSettingsSuite : CompatSuite
             // An earlier case's cutter, whose table still has its bill, would take this one's chunk.
             ["names"] = new JsonArray("set03b table"), ["if_present"] = true, ["defs"] = new JsonArray("ChunkGranite"),
         }, ct);
-        await Spawn((table, "TableStonecutter"));
+        // On a floor, which needs the cells around it free: an earlier case's cook may have left food on the chunk's.
+        await SpawnOnFloor("Concrete", false, (table, "TableStonecutter"));
         // Behind the table: an item spawned near the map's centre can land in SET02's bedroom, which has no door.
         await host.RequestAsync("drop", "dropped", new JsonObject
         {
