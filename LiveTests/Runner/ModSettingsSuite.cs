@@ -424,7 +424,8 @@ internal sealed class ModSettingsSuite : CompatSuite
     // The dirt SET02d and SET02e look at: one layer on this many of the bedroom's 25 cells.
     private const int DirtyCells = 10;
 
-    // A dirty bedroom with a pawn who can see, the filth tweak on, and the game paused.
+    // A dirty bedroom with a pawn who can see, the filth tweak on, and the game paused. Both games have all of it, and
+    // neither has been asked for the room's beauty.
     private async Task<string> DirtyBedroomAsync(string part)
     {
         var looker = $"set02{part} looker";
@@ -442,6 +443,8 @@ internal sealed class ModSettingsSuite : CompatSuite
             ["name"] = looker, ["near"] = Bed, ["work"] = new JsonArray(), ["only"] = true, ["joy"] = 1,
         }, ct);
         await host.RequestAsync("dirt", "dirt", new JsonObject { ["in"] = Bed, ["count"] = DirtyCells }, ct);
+        // The looker came after the earlier dirt went, so with both there the dirt is this case's.
+        await WaitInspect(i => Spawned(i, looker) && Count(i, "counts", "Filth_Dirt") == DirtyCells, ["Filth_Dirt"]);
         return looker;
     }
 
@@ -654,6 +657,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             ["name"] = cutter, ["near"] = table, ["work"] = new JsonArray("Crafting", "Art"), ["only"] = true, ["joy"] = 1,
         }, ct);
+        await WaitInspect(i => Spawned(i, cutter));
         await host.RequestAsync("add bill", "bill_added", new JsonObject
         {
             ["on"] = table, ["recipe"] = GraniteBlocks, ["pawn"] = cutter,
@@ -988,17 +992,26 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
     }
 
-    // How many settings changes the host has run.
-    private async Task<int> SettingsCommandsAsync()
+    // How many settings changes the host has run, refused ones too.
+    private Task<int> SettingsCommandsAsync()
     {
-        return (int)(await host.EventAsync("settings commands", "settings_commands", ct))["count"]!;
+        return SettingsCommandsAsync(host);
     }
 
-    // Gives the colony these settings with compat's own command, for values the case does not set in the window.
-    private Task SetColonySettingsAsync(JsonObject values, string mod = DestroyItem)
+    private async Task<int> SettingsCommandsAsync(Peer peer)
     {
-        return client.RequestAsync("colony settings", "colony_settings",
+        return (int)(await peer.EventAsync("settings commands", "settings_commands", ct))["count"]!;
+    }
+
+    // Gives the colony these settings with compat's own command, for values the case does not set in the window, and
+    // waits until both games have run it: a refused change, or one to the values it has, shows in no setting.
+    private async Task SetColonySettingsAsync(JsonObject values, string mod = DestroyItem)
+    {
+        var (onHost, onClient) = (await SettingsCommandsAsync(host), await SettingsCommandsAsync(client));
+        await client.RequestAsync("colony settings", "colony_settings",
             new JsonObject { ["mod"] = mod, ["values"] = values }, ct);
+        await Until(async () => await SettingsCommandsAsync(host) > onHost && await SettingsCommandsAsync(client) > onClient,
+            20, $"The change to the colony's settings of {mod} did not run on both peers");
     }
 
     private static int? Health(JsonObject inspected, string name)
@@ -1036,6 +1049,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             ["name"] = visitor, ["near"] = spot, ["distance"] = 15,
         }, ct);
+        await WaitInspect(i => Spawned(i, visitor));
         return visitor;
     }
 
@@ -1391,7 +1405,6 @@ internal sealed class ModSettingsSuite : CompatSuite
             ["mod"] = Landforms, ["values"] = values.DeepClone(), ["shared"] = true,
         }, ct);
         await SetColonySettingsAsync(values, Landforms);
-        await Until(async () => await SettingsCommandsAsync() > commands, 20, "The colony's command did not run");
         var ran = await SettingsCommandsAsync() - commands;
         var after = await LandformWorldAsync();
         var evidence = new JsonObject
@@ -1431,8 +1444,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             throw new CaseFailure("The mountain without a landform can still be crossed", evidence);
         }
 
-        await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = "set12 c" }, ct,
-            timeoutSeconds: 300);
+        await NewMapAsync("set12 c");
         var state = new JsonObject { ["map_tiles"] = new JsonArray("set12 a", "set12 c") };
         var maps = await WaitState(state, timeoutSeconds: 120);
         evidence["maps"] = Arr(maps);
@@ -1595,13 +1607,21 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
     }
 
+    // Makes a map next to the home tile, and waits until both games have it: one asked about a map it does not have fails.
+    private async Task<JsonObject> NewMapAsync(string name)
+    {
+        var created = (JsonObject)(await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = name }, ct,
+            timeoutSeconds: 300)).DeepClone();
+        await WaitInspect(i => i["maps"]?.AsArray().Any(m => (string?)m!["name"] == name) == true, timeoutSeconds: 120);
+        return created;
+    }
+
     // A new map next to the home tile, made on both peers, and the landforms and terrain of its tile and of the earlier
     // maps named, on both.
     private async Task<JsonNode> NewMapLandformAsync(string name, params string[] earlier)
     {
         await host.InvokeAsync("pause", ct);
-        var created = await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = name }, ct,
-            timeoutSeconds: 300);
+        var created = await NewMapAsync(name);
         var maps = new[] { name }.Concat(earlier).ToArray();
         var state = new JsonObject { ["map_tiles"] = new JsonArray(maps.Select(m => (JsonNode?)m).ToArray()) };
         var pair = await WaitState(state, timeoutSeconds: 120);
@@ -1611,7 +1631,7 @@ internal sealed class ModSettingsSuite : CompatSuite
                 + pair[0]["map_tiles"]?.ToJsonString());
         }
 
-        return new JsonObject { ["created"] = created.DeepClone(), ["state"] = Arr(pair) };
+        return new JsonObject { ["created"] = created, ["state"] = Arr(pair) };
     }
 
     // Runs work that compares the peers' state. A desync stops the comparison before it names what differs, so each
