@@ -531,10 +531,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
             {
                 for (var i = 0; i < 2; i++)
                 {
-                    found[i] ??= step.Tails[i].ReadNewLines().Select(BillSearches.Event)
-                        .FirstOrDefault(e => (e != null) && ((string?)e["pawn"] == worker)
-                            && ((bool?)e["interface"] != true) && ((bool?)e["result"] == true)
-                            && (BillSearches.Tick(e) >= step.Tick));
+                    found[i] ??= BillSearches.First(step.Tails[i].ReadNewLines(), worker, step.Tick);
                 }
 
                 if ((found[0] != null) && (found[1] != null))

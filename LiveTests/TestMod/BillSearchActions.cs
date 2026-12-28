@@ -32,8 +32,18 @@ public static partial class Actions
     // destroy, end job) forget them, so the first search after one is always logged.
     private static readonly Dictionary<int, string> LastBillSearch = new();
 
+    // The tick of each worker's last search that found ingredients, other than a player's interface's.
+    private static readonly Dictionary<string, int> LastFoundSearch = new();
+
     private static void RegisterBillSearch()
     {
+        // The worker "pawn" has found ingredients at the tick "since" or later.
+        StopConditions["bill search"] = request =>
+        {
+            var worker = Str(request, "pawn");
+            var since = Int(request, "since", 0);
+            return () => LastFoundSearch.TryGetValue(worker, out var tick) && tick >= since;
+        };
         Sync.RegisterSyncMethod(typeof(Actions), nameof(EndJob));
         new Harmony("rwmt.compat-live-tests.bill-search").Patch(
             AccessTools.Method(typeof(WorkGiver_DoBill), "TryFindBestBillIngredients"),
@@ -72,6 +82,11 @@ public static partial class Actions
             : cachedAt == tick ? "fresh"
             : "cache";
         var inInterface = MP.InInterface;
+        if (__result && !inInterface)
+        {
+            LastFoundSearch[worker] = tick;
+        }
+
         var key = string.Join("|", bill.GetUniqueLoadID(), __result, string.Join(",", picks), source, cachedAt, inInterface);
         if (source == "cache" && LastBillSearch.TryGetValue(pawn.thingIDNumber, out var last) && last == key)
         {
