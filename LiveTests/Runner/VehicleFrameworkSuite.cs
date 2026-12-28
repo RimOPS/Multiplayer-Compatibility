@@ -680,9 +680,12 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
         {
             ["fuel"] = Tank, ["seated"] = new JsonObject { ["driver"] = "driver", ["passenger"] = "passenger" },
         });
+        var home = (int)(await WorldAsync())["maps"]!;
         await VehicleToWorldAsync();
         await WorldAsync(w => Caravan(w) is not null);
         await host.RequestAsync("vehicle camp", "vehicle_camped", new JsonObject { ["second"] = "VVE_Highwayman" }, ct, 180);
+        // The client reforms from the camp, so it needs it too.
+        await WorldAsync(w => (int)w["maps"]! == home + 1 && Caravan(w) is null);
         await UseWorldAsync("reform");
         var all = await WorldAsync(w => Chosen(w).Contains("vehicle"));
         if (Chosen(all).Contains("spare"))
@@ -1189,7 +1192,9 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
         await LookAtColonyAsync();
         await host.InvokeAsync("pause", ct);
         layout["def"] ??= "VVE_Highwayman";
-        await host.RequestAsync("vehicle layout", "vehicle_layout", layout, ct);
+        var laidOut = await host.RequestAsync("vehicle layout", "vehicle_layout", layout, ct);
+        // The host has it now, the client a moment later. Until then the client still has the vehicle of the case before.
+        await WaitPeersAsync(new JsonObject { ["vehicle_laid_out"] = true }, [], r => (int?)r["state"]!["vehicle_laid_out"] == (int)laidOut["id"]!);
         await PeersAsync();
     }
 

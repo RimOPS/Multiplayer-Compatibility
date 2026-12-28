@@ -37,6 +37,9 @@ public static partial class Actions
     // Where this peer drags the fuel gauge's target on the next draw of the gauge.
     private static float? fuelTargetToDrag;
 
+    // The vehicle of the last layout that this peer has finished.
+    private static int? laidOut;
+
     private static void RegisterVehicles()
     {
         var pawn = AccessTools.TypeByName("Vehicles.VehiclePawn");
@@ -48,6 +51,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(VehicleLayout));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(HitVehicle));
         StateGroups["vehicle"] = _ => VehicleState();
+        StateGroups["vehicle_laid_out"] = _ => laidOut;
         StateGroups["vehicle_windows"] = _ => VehicleWindowState();
         RegisterVehicleWorld();
         RegisterVehicleWaits();
@@ -100,6 +104,7 @@ public static partial class Actions
         var layout = json.RootElement;
         var map = Find.Maps.First();
 
+        laidOut = null;
         stopWhen = null;
         worldCostLog = null;
         // An earlier case that failed may have left a window's session behind, or a caravan that is still forming.
@@ -221,6 +226,7 @@ public static partial class Actions
             worker.drafter.Drafted = false;
         }
 
+        laidOut = vehicle.thingIDNumber;
         Emit("vehicle_layout", new { id = vehicle.thingIDNumber, cell = center.ToString() });
     }
 
