@@ -21,6 +21,7 @@ public static partial class Actions
     // What the running game waits for before it pauses, on the peer that was asked.
     private static Func<bool> stopWhen;
     private static string stopReason;
+    private static string stopRequestId;
     private static int stopLimit;
 
     private static void RegisterRunUntil()
@@ -56,6 +57,7 @@ public static partial class Actions
         var request = Request();
         stopWhen = null;
         stopReason = Str(request, "until");
+        stopRequestId = RequestId;
         if (stopReason == "nothing")
         {
             StopNow();
@@ -97,6 +99,6 @@ public static partial class Actions
     private static void StopNow(bool late = false)
     {
         SetSpeed(TimeSpeed.Paused);
-        Emit("run_stopped", new { until = stopReason, tick = Find.TickManager.TicksGame, late });
+        Emit("run_stopped", new { until = stopReason, tick = Find.TickManager.TicksGame, late }, stopRequestId);
     }
 }

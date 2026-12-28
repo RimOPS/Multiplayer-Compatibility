@@ -48,15 +48,16 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
         return
         [
             new("DMMM01", "Client closes the minimap, opens it and turns its locator on; the host's window and the game are unchanged",
-                WindowAsync),
+                WindowAsync) { NeedsWindow = true },
             new("DMMM02", "Client changes the minimap's settings; the host's are unchanged, and the client keeps them when they join again",
-                SettingsAsync),
-            new("DMMM03", "Client pings with the minimap's button; both players see it at that cell", () => PingAsync("ping")),
-            new("DMMM04", "Client pings with the key; both players see it at the cell under the mouse", () => PingAsync("ping key")),
+                SettingsAsync) { NeedsWindow = true },
+            new("DMMM03", "Client pings with the minimap's button; both players see it at that cell", () => PingAsync("ping")) { NeedsWindow = true },
+            new("DMMM04", "Client pings with the key; both players see it at the cell under the mouse",
+                () => PingAsync("ping key")) { NeedsWindow = true },
             new("DMMM05", "Client turns attack alerts on and an enemy shoots; only the client is alerted, and the peers stay alike",
-                AlertAsync),
+                AlertAsync) { NeedsWindow = true },
             new("DMMM06", "Client pings on a second map while the host looks at the first; it is on the second map for both",
-                SecondMapAsync),
+                SecondMapAsync) { NeedsWindow = true },
         ];
     }
 
@@ -82,7 +83,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
         var before = await MinimapsAsync();
         var fires = (bool)before[1]["fires"]!;
         await UseSettingsAsync(client, ModId, [(FiresRow, true)]);
-        try
+        return await WithCleanup(async () =>
         {
             await RunForAsync(120);
             var changed = await MinimapsAsync(c => (bool)c["fires"]! != fires);
@@ -92,11 +93,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
                     && (bool)joined[0]["fires"]! == fires && join["differing"]!.AsArray().Count == 0,
                 "The host's settings changed, or the client's were not kept",
                 ("before", Arr(before)), ("changed", Arr(changed)), ("join", join), ("joined", Arr(joined)));
-        }
-        finally
-        {
-            await UseSettingsAsync(client, ModId, [(FiresRow, true)]);
-        }
+        }, () => UseSettingsAsync(client, ModId, [(FiresRow, true)]));
     }
 
     private async Task<JsonNode> PingAsync(string action)
@@ -114,7 +111,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
     private async Task<JsonNode> AlertAsync()
     {
         await UseSettingsAsync(client, ModId, [(AlertsRow, true)]);
-        try
+        return await WithCleanup(async () =>
         {
             await LayOutAsync(shooter: true);
             var before = await MinimapsAsync(c => (bool)c["attack_alerts"]!);
@@ -126,11 +123,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
             return Check(!(bool)before[0]["attack_alerts"]! && host.Count == 0 && client.Count == 1 && (bool)client[0]!["alert"]!,
                 "The alert did not come to the client alone",
                 ("before", Arr(before)), ("host", host), ("client", client), ("after", Arr(after)));
-        }
-        finally
-        {
-            await UseSettingsAsync(client, ModId, [(AlertsRow, true)]);
-        }
+        }, () => UseSettingsAsync(client, ModId, [(AlertsRow, true)]));
     }
 
     private async Task<JsonNode> SecondMapAsync()

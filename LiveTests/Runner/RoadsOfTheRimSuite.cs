@@ -66,8 +66,8 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
             new("RR09", "Host cannot work on a site that the client still plans, and can remove it", RemovePlannedAsync),
             new("RR11", "Client's caravan works on a dirt road for a day; its progress and the wood it takes are equal", WorkADayAsync),
             // The last two need the game windows visible. Without them they are BLOCKED, which ends the suite.
-            new("RR02", "Client picks a dirt path to the next tile and starts work; progress is equal for a day", BuildPathAsync),
-            new("RR10", "Client drags a slider in the mod's settings window; both get the value from one command", DragSliderAsync),
+            new("RR02", "Client picks a dirt path to the next tile and starts work; progress is equal for a day", BuildPathAsync) { NeedsWindow = true },
+            new("RR10", "Client drags a slider in the mod's settings window; both get the value from one command", DragSliderAsync) { NeedsWindow = true },
         ];
     }
 

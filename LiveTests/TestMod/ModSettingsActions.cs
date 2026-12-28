@@ -46,6 +46,47 @@ public static partial class Actions
         StateGroups["home"] = HomeState;
         StateGroups["landform_world"] = LandformWorldState;
         StateGroups["landform_labels"] = LandformLabelsState;
+        RegisterModSettingsWaits();
+    }
+
+    private static void RegisterModSettingsWaits()
+    {
+        // The named "pawn" has more experience in one of "skills" than when asked.
+        StopConditions["learned"] = request =>
+        {
+            var pawn = NamedPawn(Str(request, "pawn"));
+            var before = Names(request.GetProperty("skills"))
+                .Select(n => pawn.skills.GetSkill(DefDatabase<SkillDef>.GetNamed(n)))
+                .Select(s => (Skill: s, Experience: TotalExperience(s))).ToList();
+            return () => before.Any(b => TotalExperience(b.Skill) > b.Experience);
+        };
+        // The named "thing" has fewer hit points than when asked, or is gone.
+        StopConditions["damaged"] = request =>
+        {
+            var thing = NamedThing(Str(request, "thing"));
+            Require(thing is { Spawned: true }, $"{Str(request, "thing")} is not spawned");
+            var before = thing.HitPoints;
+            return () => !thing.Spawned || thing.HitPoints < before;
+        };
+        // The visit of the named "visitor" has its chill spot on the cell of the named thing "at".
+        StopConditions["chill spot"] = request =>
+        {
+            var visitor = NamedPawn(Str(request, "visitor"));
+            var cell = NamedThing(Str(request, "at")).Position;
+            return () => visitor.GetLord()?.LordJob is { } visit
+                && Traverse.Create(visit).Field("chillSpot").GetValue() is IntVec3 spot && spot == cell;
+        };
+        StopConditions["powered"] = request =>
+        {
+            var power = NamedThing(Str(request, "thing")).TryGetComp<CompPowerTrader>();
+            Require(power != null, $"{Str(request, "thing")} uses no power");
+            return () => power.PowerOn;
+        };
+    }
+
+    private static float TotalExperience(SkillRecord skill)
+    {
+        return skill.XpTotalEarned + skill.xpSinceLastLevel;
     }
 
     // Whether each named thing's cell is in the home area.
@@ -407,7 +448,7 @@ public static partial class Actions
     private static object ExperienceState(JsonElement names)
     {
         return Names(names).ToDictionary(n => n, n => NamedPawn(n).skills.skills
-            .ToDictionary(s => s.def.defName, s => s.XpTotalEarned + s.xpSinceLastLevel));
+            .ToDictionary(s => s.def.defName, TotalExperience));
     }
 
     // What stands of each building def on the maps: the finished building, its blueprint or its frame, with its cell,
