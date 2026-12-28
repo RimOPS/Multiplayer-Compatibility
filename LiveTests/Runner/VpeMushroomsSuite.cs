@@ -31,6 +31,7 @@ internal sealed class VpeMushroomsSuite(Peer hostPeer, Peer clientPeer, Cancella
         new("VPEM02", "Client disables cutting, then sowing, on the first zone only", DisableAsync),
         new("VPEM03", "Client chooses redcap and both zones survive save/reload", CropAsync),
         new("VPEM04", "Client restores cutting and sowing separately after reload", RestoreAsync),
+        new("VPEM05", "Client joins again and draws a third zone, which has the same color in both games", ColorAfterJoinAsync),
     ];
 
     private Task<JsonObject[]> ZonesAsync(Func<JsonNode, bool> condition) =>
@@ -81,6 +82,18 @@ internal sealed class VpeMushroomsSuite(Peer hostPeer, Peer clientPeer, Cancella
         var before = await CheckAsync(false, false, NewCrop, "crop");
         await SaveReloadKeeps();
         return new JsonObject { ["before"] = before, ["after"] = await CheckAsync(false, false, NewCrop) };
+    }
+
+    // The host has given out the colors of two zones by now, and the client's new game none.
+    private async Task<JsonNode> ColorAfterJoinAsync()
+    {
+        var join = await WarmJoinAsync();
+        var drawn = await client.RequestAsync("mushroom zone", "mushroom_drawn", new JsonObject(), ct);
+        var third = new JsonObject { ["x"] = (int)drawn["x"]!, ["z"] = (int)drawn["z"]! };
+        // Both games must show the same zone, its color included.
+        var zones = await WaitPeersAsync(new JsonObject { ["mushrooms"] = third.DeepClone() }, [],
+            r => Matches(r["state"]!["mushrooms"]!["target"], true, true, DefaultCrop));
+        return new JsonObject { ["join"] = join, ["third"] = Arr(zones) };
     }
 
     private async Task<JsonNode> RestoreAsync() => new JsonObject

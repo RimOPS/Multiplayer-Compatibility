@@ -41,13 +41,16 @@ public static partial class Actions
         {
             var zone = Find.CurrentMap.zoneManager.ZoneAt(cell);
             if (zone == null)
+            {
                 return null;
+            }
+
             Require(zone.GetType().FullName == MushroomNamespace + "Zone_GrowingMushroom", $"Wrong zone at {cell}");
             return new
             {
                 id = zone.ID, cells = zone.Cells.Count,
                 cut = (bool)ReadPath(zone, "allowCut"), sow = (bool)ReadPath(zone, "allowSow"),
-                crop = ((IPlantToGrowSettable)zone).GetPlantDefToGrow().defName,
+                crop = ((IPlantToGrowSettable)zone).GetPlantDefToGrow().defName, color = zone.color.ToString(),
             };
         }
 
