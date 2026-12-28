@@ -162,7 +162,8 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         await PressAsync("open", manual);
         await PressAsync("open", powered);
         await GarageAsync(g => Left(g, powered, "opens_in") > 0);
-        await RunForAsync(30);
+        // At normal speed: the door must still be opening after the pause.
+        await RunForAsync(30, "Normal");
         var before = await GarageAsync(g => Left(g, powered, "opens_in") > 0 && Orders(g, manual) == OpenOrder);
         // See the vehicle-framework suite: a client that leaves with a building selected still draws its buttons.
         await client.RequestAsync("select", "selected", new JsonObject { ["things"] = new JsonArray() }, ct);
