@@ -16,6 +16,13 @@ internal sealed record ModCase(string Id, string Name, Func<Task<JsonNode>> Run,
     /// then BLOCKED with this reason rather than run, and the suite goes on to the next.
     /// </summary>
     public string? BlockedBecause { get; init; }
+
+    /// <summary>
+    /// Whether the case only works while a game draws its interface: a field changed while a window, tab or gizmo draws,
+    /// a mod's settings window used, or something done to what the camera shows. A headless run draws nothing, and
+    /// reports the case BLOCKED instead of running it. A later case that uses what this one sets up needs the mark too.
+    /// </summary>
+    public bool NeedsWindow { get; init; }
 }
 
 /// <summary>
@@ -59,6 +66,12 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>Whether the game holds several colonies; the client then joins as a spectator.</summary>
     protected virtual bool Multifaction => false;
 
+    /// <summary>
+    /// Waits for what must end before the host's game is hosted, which replaces it. A mod may still work on it in the
+    /// background just after the start, soonest seen in a headless run.
+    /// </summary>
+    protected virtual Task BeforeHostingAsync() => Task.CompletedTask;
+
     /// <summary>Window types whose open count each peer reports, and the peers must agree on.</summary>
     protected virtual string[] Windows => [];
 
@@ -68,12 +81,12 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     private List<ModCase> AllCases => modCases ??= CheckIds(
     [
         new($"{Prefix}-join", JoinConfigs == ConfigSync.Off ? "Host and direct join" : $"Host and direct join, config sync: {JoinConfigs}",
-            () => Connect(JoinConfigs, Multifaction)),
+            HostAndJoinAsync),
         new($"{Prefix}-compat", "Multiplayer Compatibility initializes on both peers", CompatInitialized),
         .. ModCases(),
     ]);
 
-    public override List<CaseResult> Cases => cases ??= AllCases.Select(c => new CaseResult(c.Id, c.Name)).ToList();
+    public override List<CaseResult> Cases => cases ??= AllCases.Select(c => new CaseResult(c.Id, c.Name) { NeedsWindow = c.NeedsWindow }).ToList();
 
     private List<ModCase> CheckIds(List<ModCase> all)
     {
@@ -135,6 +148,12 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     {
         Console.WriteLine("Warm-joining the client, so the next case starts from the host's game...");
         await ResyncClientAsync();
+    }
+
+    private async Task<JsonNode> HostAndJoinAsync()
+    {
+        await BeforeHostingAsync();
+        return await Connect(JoinConfigs, Multifaction);
     }
 
     private Task<JsonNode> CompatInitialized()
@@ -235,14 +254,14 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// ("thing" or "comp:Type") while it draws, as its slider or list would.
     /// </summary>
     protected Task<JsonObject> GuiGizmo(Peer peer, string thing, string gizmo, string on, string field, JsonNode value) =>
-        Gui(peer, new JsonObject
+        GuiRequest(peer, new JsonObject
         {
             ["target"] = "gizmo", ["thing"] = thing, ["gizmo"] = gizmo, ["on"] = on, ["field"] = field, ["value"] = value,
         });
 
     /// <summary>Changes a field of the open window of this type on one peer while it draws.</summary>
     protected Task<JsonObject> GuiWindow(Peer peer, string window, string field, JsonNode value) =>
-        Gui(peer, new JsonObject
+        GuiRequest(peer, new JsonObject
         {
             ["target"] = "window", ["window"] = window, ["on"] = "window", ["field"] = field, ["value"] = value,
         });
@@ -254,7 +273,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// </summary>
     protected Task<JsonObject> GuiTabInvokeAsync(Peer peer, string thing, string tab, string draw, string invoke)
     {
-        return Gui(peer, new JsonObject
+        return GuiRequest(peer, new JsonObject
         {
             ["target"] = "tab", ["thing"] = thing, ["tab"] = tab, ["draw"] = draw, ["invoke"] = invoke,
             ["args"] = new JsonArray(thing),
@@ -264,23 +283,20 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>As GuiTabInvokeAsync, but sets a field of the thing by path while the row draws, as a widget that writes it does.</summary>
     protected Task<JsonObject> GuiTabFieldAsync(Peer peer, string thing, string tab, string draw, string field, JsonNode value)
     {
-        return Gui(peer, new JsonObject
+        return GuiRequest(peer, new JsonObject
         {
             ["target"] = "tab", ["thing"] = thing, ["tab"] = tab, ["draw"] = draw, ["on"] = "thing", ["field"] = field, ["value"] = value,
         });
     }
 
-    private Task<JsonObject> Gui(Peer peer, JsonObject request)
-    {
-        return DrawnAsync(peer, "gui", "gui_set", request);
-    }
-
     /// <summary>
     /// Requests an action that answers once the peer's game has drawn, and is BLOCKED when the game draws nothing. The
-    /// action must reset the count that the harness's "gui status" reports.
+    /// action must reset the count that the harness's "gui status" reports. For an action whose request "gui status"
+    /// does not know, so that it never reports it as waiting; the harness's WaitDrawn needs that.
     /// </summary>
     protected async Task<JsonObject> DrawnAsync(Peer peer, string action, string phase, JsonObject request)
     {
+        RequireDrawing(peer, action);
         try
         {
             return await peer.RequestAsync(action, phase, request, ct);
@@ -288,11 +304,22 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         catch (TimeoutException)
         {
             var status = await peer.EventAsync("gui status", "gui_status", ct);
-            // RimWorld 1.7's engine runs no OnGUI for a covered or hidden game window.
+            // RimWorld 1.7's engine runs no OnGUI for a window that is not shown.
             if ((int?)status["events"] == 0)
-                throw new CaseBlocked($"the {peer.Role} game ran no OnGUI: its window was covered or minimized, "
-                    + "and RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible");
+                throw new CaseBlocked($"the {peer.Role} game drew nothing: 0 OnGUI events while '{action}' waited. "
+                    + "RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible, the session "
+                    + "unlocked and the display on, and run the suite again");
             throw new CaseFailure($"{peer.Role} did not make the change: {status.ToJsonString()}");
+        }
+    }
+
+    // A headless game never draws, so there is nothing to wait for. A case marked with NeedsWindow does not get here.
+    private static void RequireDrawing(Peer peer, string action)
+    {
+        if (peer.Headless)
+        {
+            throw new CaseBlocked($"'{action}' waits for the {peer.Role} game to draw, and a headless game draws nothing. "
+                + "Run it without --headless");
         }
     }
 
@@ -340,7 +367,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
 
     /// <summary>
     /// Uses the controls of a mod's settings window on one peer, one in each draw, then closes it; see the use settings
-    /// action.
+    /// action. BLOCKED when the peer draws nothing. A request that times out is given up, so the next one can start.
     /// </summary>
     protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
         int idle = 0, bool hold = false, JsonObject? state = null)
@@ -359,8 +386,8 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         }
 
         // The answer belongs to the event it came in; a case adds a copy to its evidence.
-        var used = (JsonObject)(await peer.RequestAsync("use settings", "settings_used", request, ct,
-            timeoutSeconds: 30)).DeepClone();
+        var used = (JsonObject)(await WaitDrawn(peer, "use settings", "settings_used", request, timeoutSeconds: 30,
+            status: "give up settings")).DeepClone();
         return (string?)used["missing"] is { } missing
             ? throw new CaseFailure($"The settings window of {mod} drew no control \"{missing}\"", used)
             : used;
@@ -500,10 +527,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
             {
                 for (var i = 0; i < 2; i++)
                 {
-                    found[i] ??= step.Tails[i].ReadNewLines().Select(BillSearches.Event)
-                        .FirstOrDefault(e => (e != null) && ((string?)e["pawn"] == worker)
-                            && ((bool?)e["interface"] != true) && ((bool?)e["result"] == true)
-                            && (BillSearches.Tick(e) >= step.Tick));
+                    found[i] ??= BillSearches.First(step.Tails[i].ReadNewLines(), worker, step.Tick);
                 }
 
                 if ((found[0] != null) && (found[1] != null))

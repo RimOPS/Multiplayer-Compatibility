@@ -46,9 +46,10 @@ internal sealed class VanillaSocialInteractionsSuite : CompatSuite
         [
             new("VSIE01", "A prisoner's reputation turns bad just before the client rejoins; both peers have the new one, and a lesson then teaches alike",
                 ReputationAsync),
-            new("VSIE03", "Client switches off that colonists learn faster side by side; both peers follow", LearningAsync),
-            new("VSIE04", "Client switches the mod's inspirations off and on again; the same ones can occur on both peers", InspirationsAsync),
-            new("VSIE05", "Only the client looks at a prisoner's needs while their reputation changes; their mood stays the same on both peers", WatchedPrisonerAsync),
+            new("VSIE03", "Client switches off that colonists learn faster side by side; both peers follow", LearningAsync) { NeedsWindow = true },
+            new("VSIE04", "Client switches the mod's inspirations off and on again; the same ones can occur on both peers", InspirationsAsync) { NeedsWindow = true },
+            new("VSIE05", "Only the client looks at a prisoner's needs while their reputation changes; their mood stays the same on both peers",
+                WatchedPrisonerAsync) { NeedsWindow = true },
             new("VSIE06", "Client rejoins while two colonists build side by side; the time they have worked together goes on alike", BuildersAsync),
             new("VSIE07", "A colonist whose mood breaks vents to a friend instead; alike on both peers", VentAsync),
             // The last two: without the fixes the host's list of traits stays short, and the client cannot join any more.
@@ -120,19 +121,9 @@ internal sealed class VanillaSocialInteractionsSuite : CompatSuite
         await LayOutAsync();
         var before = await StateAsync("inspirations", i => OfTheMod(i) > 0);
         await UseSettingsAsync(client, ModId, [(Inspirations, false)]);
-        JsonNode off;
-        try
-        {
-            off = await StateAsync("inspirations", i => OfTheMod(i) == 0 && i.AsArray().Any(d => d is not null));
-        }
-        catch (CaseFailure)
-        {
-            // Without the fix the setting is the client's own, and with it off they cannot join again: see VSIE08.
-            await UseSettingsAsync(client, ModId, [(Inspirations, true)]);
-            throw;
-        }
-
-        await UseSettingsAsync(client, ModId, [(Inspirations, true)]);
+        // Without the fix the setting is the client's own, and with it off they cannot join again: see VSIE08.
+        var off = await WithCleanup(() => StateAsync("inspirations", i => OfTheMod(i) == 0 && i.AsArray().Any(d => d is not null)),
+            () => UseSettingsAsync(client, ModId, [(Inspirations, true)]));
         var again = await StateAsync("inspirations", i => JsonNode.DeepEquals(i, before));
         return Evidence(("before", before), ("off", off), ("again", again));
 
