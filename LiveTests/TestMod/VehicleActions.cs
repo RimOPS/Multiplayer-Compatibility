@@ -52,6 +52,7 @@ public static partial class Actions
         RegisterVehicleWorld();
         RegisterVehicleWaits();
         RegisterVehicleCosts();
+        RegisterVehiclePaths();
         StopConditions["vehicle at"] = request =>
         {
             var x = Int(request, "x", 0);
@@ -147,6 +148,7 @@ public static partial class Actions
             .Invoke(null, [vehicleDef, Faction.OfPlayer]);
         GenSpawn.Spawn(vehicle, center, map, Rot4.North);
         Named.ids[Vehicle] = vehicle.thingIDNumber;
+        ResetVehiclePaths(vehicle);
 
         for (var i = 0; i < Crew.Length; i++)
         {
