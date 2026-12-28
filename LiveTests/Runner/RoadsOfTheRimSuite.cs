@@ -58,7 +58,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
             new("RR01", "Client adds a construction site from a caravan; both peers have it with the same ID", AddSiteAsync),
             new("RR03", "Client stops work on a site, then the host removes it", StopAndRemoveAsync),
             new("RR04", "Client asks an ally for help from the comms console; the help and its work are equal, and so is help "
-                + "asked for after a rejoin during the call", AskForHelpAsync),
+                + "asked for after a rejoin during the call; a site removed during a call gets none", AskForHelpAsync),
             new("RR05", "Client plans a road of two tiles and ends with a right click; the caravan builds both", BuildTwoTilesAsync),
             new("RR06", "Esc, and a click on the site, end the client's planning", EndPlanningAsync),
             new("RR07", "Both players plan a road at once; the client's end leaves the host's plan open", PlanAtOnceAsync),
@@ -188,6 +188,8 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await client.RequestAsync("comms option", "comms_option", new JsonObject { ["last"] = true }, ct);
         await WaitPlayerAsync(client, "the end of the call", p => p["comms"] is null);
         await client.RequestAsync("road cooldown over", "road_cooldown_over", [], ct);
+        evidence["asked for a removed site"] = await AskForRemovedSiteAsync();
+        await LayOutAsync("last builders", DirtPath);
         await CallAllyAsync();
         // The client's game is loaded again during the call, and has not looked for the settlements around the site since.
         evidence["join"] = await WarmJoinAsync();
@@ -197,6 +199,18 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         return evidence;
     }
 
+    // The ally must not count as helping then, or it would refuse every later call.
+    private async Task<JsonNode> AskForRemovedSiteAsync()
+    {
+        await CallAllyAsync();
+        await ListSitesAsync();
+        await PressAsync(host, Site, "RoadsOfTheRimRemoveConstructionSite");
+        await WaitRoadsAsync(r => Sites(r).Count == 0);
+        await client.RequestAsync("comms option", "comms_option", new JsonObject { ["first"] = true }, ct);
+        await WaitPlayerAsync(client, "the end of the call", p => p["comms"] is null);
+        return Arr(await WaitRoadsAsync(r => !IsHelping(r)));
+    }
+
     private async Task CallAllyAsync()
     {
         await client.RequestAsync("call ally", "ally_called", new JsonObject { ["pawn"] = Negotiator, ["console"] = CommsConsole }, ct);
@@ -204,10 +218,15 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await WaitPlayerAsync(client, "the comms dialog", p => p["comms"] is not null);
     }
 
-    private async Task AskForSiteAsync()
+    private async Task ListSitesAsync()
     {
         await client.RequestAsync("comms option", "comms_option", new JsonObject { ["option_key"] = "RoadsOfTheRim_commsAskHelp" }, ct);
         await WaitPlayerAsync(client, "the list of sites", p => p["comms"] is JsonArray { Count: 2 });
+    }
+
+    private async Task AskForSiteAsync()
+    {
+        await ListSitesAsync();
         await client.RequestAsync("comms option", "comms_option", new JsonObject { ["site"] = true }, ct);
     }
 

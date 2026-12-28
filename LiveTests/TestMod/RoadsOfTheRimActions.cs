@@ -162,8 +162,19 @@ public static partial class Actions
 
     private static void ClearRoads()
     {
-        foreach (var left in Find.WorldObjects.AllWorldObjects.Where(o => o is Caravan { IsPlayerControlled: true }
-            || o.def.defName is RoadSiteDef or RoadLegDef).ToList())
+        foreach (var caravan in Find.WorldObjects.Caravans.Where(c => c.IsPlayerControlled).ToList())
+        {
+            // Left in the world without their caravan, they would starve during a later case.
+            var pawns = caravan.PawnsListForReading.ToList();
+            caravan.RemoveAllPawns();
+            caravan.Destroy();
+            foreach (var pawn in pawns)
+            {
+                Find.WorldPawns.RemoveAndDiscardPawnViaGC(pawn);
+            }
+        }
+
+        foreach (var left in Find.WorldObjects.AllWorldObjects.Where(o => o.def.defName is RoadSiteDef or RoadLegDef).ToList())
         {
             left.Destroy();
         }
@@ -537,7 +548,7 @@ public static partial class Actions
 
     /// <summary>
     /// Clicks an option of this peer's comms dialog: the one with the translation of "option_key", with "site" true the
-    /// laid out construction site, or with "last" true the last one, which ends the call.
+    /// laid out construction site, with "first" true the first one, or with "last" true the last one, which ends the call.
     /// </summary>
     [DebugAction(Category, "Live: comms option", allowedGameStates = AllowedGameStates.Playing)]
     public static void CommsOption()
@@ -548,6 +559,7 @@ public static partial class Actions
         Require(dialog != null, "No comms dialog is open");
         var options = DialogOptions(dialog);
         var text = Flag(request, "last") ? DialogText(options.Last())
+            : Flag(request, "first") ? DialogText(options.First())
             : Flag(request, "site") ? (string)Call(NamedWorldObject(RoadSiteName), "FullName")
             : Str(request, "option_key").Translate().ToString();
         var option = options.FirstOrDefault(o => DialogText(o) == text);

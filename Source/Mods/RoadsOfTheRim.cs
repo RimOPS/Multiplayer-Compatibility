@@ -58,6 +58,8 @@ internal class RoadsOfTheRim
     // A faction's help with a site.
     private static FastInvokeHandler _factionsHelp;
     private static FastInvokeHandler _startHelping;
+    private static FastInvokeHandler _isHelping;
+    private static AccessTools.FieldRef<object, Faction> _helpFromFaction;
 
     public RoadsOfTheRim(ModContentPack mod)
     {
@@ -77,8 +79,11 @@ internal class RoadsOfTheRim
         _getCost = Handler(AccessTools.DeclaredMethod(_siteCompType, "GetCost"));
         _setCosts = Handler(AccessTools.DeclaredMethod(_siteCompType, "SetCosts"));
         _finaliseSite = Handler(AccessTools.DeclaredMethod(modType, "FinaliseConstructionSite"));
+        var helpType = AccessTools.TypeByName(Namespace + "WorldComponent_FactionRoadConstructionHelp");
         _factionsHelp = Handler(AccessTools.PropertyGetter(modType, "FactionsHelp"));
-        _startHelping = Handler(AccessTools.DeclaredMethod(Namespace + "WorldComponent_FactionRoadConstructionHelp:StartHelping"));
+        _startHelping = Handler(AccessTools.DeclaredMethod(helpType, "StartHelping"));
+        _isHelping = Handler(AccessTools.DeclaredMethod(helpType, "GetCurrentlyHelping"));
+        _helpFromFaction = AccessTools.FieldRefAccess<Faction>(siteType, "helpFromFaction");
 
         MP.RegisterSyncMethod(caravanCompType, "StartWorking");
         MP.RegisterSyncMethod(caravanCompType, "StopWorking");
@@ -401,10 +406,18 @@ internal class RoadsOfTheRim
         }
     }
 
-    // All that the choice needs is in one object.
+    // All that the choice needs is in one object. The game goes on during a call, so the site can be gone by now (null,
+    // if a player joined since), or either side of the help taken. The mod would then mark the faction as helping for good.
     private static Action AskForHelp(Faction faction, WorldObject site, Pawn negotiator)
     {
-        return () => _startHelping(_factionsHelp(null), faction, site, negotiator);
+        return () =>
+        {
+            var help = _factionsHelp(null);
+            if (site is { Spawned: true } && _helpFromFaction(site) == null && !(bool)_isHelping(help, faction))
+            {
+                _startHelping(help, faction, site, negotiator);
+            }
+        };
     }
 
     // The mod looks for the settlements around a site once and does not save them. A player whose game was loaded since
