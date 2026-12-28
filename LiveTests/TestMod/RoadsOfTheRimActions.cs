@@ -32,6 +32,7 @@ public static partial class Actions
 
     // The road whose button in the construction menu gets a click the next time the menu draws it.
     private static string _roadToPick;
+    private static string _roadRequestId;
 
     private static void RegisterRoads()
     {
@@ -306,6 +307,7 @@ public static partial class Actions
         HookGui();
         guiEvents = 0;
         _roadToPick = road;
+        _roadRequestId = RequestId;
     }
 
     private static void ClickRoadButton(Texture2D tex, ref bool __result)
@@ -316,7 +318,7 @@ public static partial class Actions
         }
 
         __result = true;
-        Emit("road_picked", new { road = _roadToPick });
+        Emit("road_picked", new { road = _roadToPick }, _roadRequestId);
         _roadToPick = null;
     }
 

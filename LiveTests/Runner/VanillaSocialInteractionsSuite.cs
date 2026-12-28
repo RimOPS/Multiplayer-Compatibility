@@ -121,19 +121,9 @@ internal sealed class VanillaSocialInteractionsSuite : CompatSuite
         await LayOutAsync();
         var before = await StateAsync("inspirations", i => OfTheMod(i) > 0);
         await UseSettingsAsync(client, ModId, [(Inspirations, false)]);
-        JsonNode off;
-        try
-        {
-            off = await StateAsync("inspirations", i => OfTheMod(i) == 0 && i.AsArray().Any(d => d is not null));
-        }
-        catch (CaseFailure)
-        {
-            // Without the fix the setting is the client's own, and with it off they cannot join again: see VSIE08.
-            await UseSettingsAsync(client, ModId, [(Inspirations, true)]);
-            throw;
-        }
-
-        await UseSettingsAsync(client, ModId, [(Inspirations, true)]);
+        // Without the fix the setting is the client's own, and with it off they cannot join again: see VSIE08.
+        var off = await WithCleanup(() => StateAsync("inspirations", i => OfTheMod(i) == 0 && i.AsArray().Any(d => d is not null)),
+            () => UseSettingsAsync(client, ModId, [(Inspirations, true)]));
         var again = await StateAsync("inspirations", i => JsonNode.DeepEquals(i, before));
         return Evidence(("before", before), ("off", off), ("again", again));
 

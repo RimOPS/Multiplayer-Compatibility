@@ -83,7 +83,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
         var before = await MinimapsAsync();
         var fires = (bool)before[1]["fires"]!;
         await UseSettingsAsync(client, ModId, [(FiresRow, true)]);
-        try
+        return await WithCleanup(async () =>
         {
             await RunForAsync(120);
             var changed = await MinimapsAsync(c => (bool)c["fires"]! != fires);
@@ -93,11 +93,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
                     && (bool)joined[0]["fires"]! == fires && join["differing"]!.AsArray().Count == 0,
                 "The host's settings changed, or the client's were not kept",
                 ("before", Arr(before)), ("changed", Arr(changed)), ("join", join), ("joined", Arr(joined)));
-        }
-        finally
-        {
-            await UseSettingsAsync(client, ModId, [(FiresRow, true)]);
-        }
+        }, () => UseSettingsAsync(client, ModId, [(FiresRow, true)]));
     }
 
     private async Task<JsonNode> PingAsync(string action)
@@ -115,7 +111,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
     private async Task<JsonNode> AlertAsync()
     {
         await UseSettingsAsync(client, ModId, [(AlertsRow, true)]);
-        try
+        return await WithCleanup(async () =>
         {
             await LayOutAsync(shooter: true);
             var before = await MinimapsAsync(c => (bool)c["attack_alerts"]!);
@@ -127,11 +123,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
             return Check(!(bool)before[0]["attack_alerts"]! && host.Count == 0 && client.Count == 1 && (bool)client[0]!["alert"]!,
                 "The alert did not come to the client alone",
                 ("before", Arr(before)), ("host", host), ("client", client), ("after", Arr(after)));
-        }
-        finally
-        {
-            await UseSettingsAsync(client, ModId, [(AlertsRow, true)]);
-        }
+        }, () => UseSettingsAsync(client, ModId, [(AlertsRow, true)]));
     }
 
     private async Task<JsonNode> SecondMapAsync()

@@ -254,14 +254,14 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// ("thing" or "comp:Type") while it draws, as its slider or list would.
     /// </summary>
     protected Task<JsonObject> GuiGizmo(Peer peer, string thing, string gizmo, string on, string field, JsonNode value) =>
-        Gui(peer, new JsonObject
+        GuiRequest(peer, new JsonObject
         {
             ["target"] = "gizmo", ["thing"] = thing, ["gizmo"] = gizmo, ["on"] = on, ["field"] = field, ["value"] = value,
         });
 
     /// <summary>Changes a field of the open window of this type on one peer while it draws.</summary>
     protected Task<JsonObject> GuiWindow(Peer peer, string window, string field, JsonNode value) =>
-        Gui(peer, new JsonObject
+        GuiRequest(peer, new JsonObject
         {
             ["target"] = "window", ["window"] = window, ["on"] = "window", ["field"] = field, ["value"] = value,
         });
@@ -273,7 +273,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// </summary>
     protected Task<JsonObject> GuiTabInvokeAsync(Peer peer, string thing, string tab, string draw, string invoke)
     {
-        return Gui(peer, new JsonObject
+        return GuiRequest(peer, new JsonObject
         {
             ["target"] = "tab", ["thing"] = thing, ["tab"] = tab, ["draw"] = draw, ["invoke"] = invoke,
             ["args"] = new JsonArray(thing),
@@ -283,20 +283,16 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>As GuiTabInvokeAsync, but sets a field of the thing by path while the row draws, as a widget that writes it does.</summary>
     protected Task<JsonObject> GuiTabFieldAsync(Peer peer, string thing, string tab, string draw, string field, JsonNode value)
     {
-        return Gui(peer, new JsonObject
+        return GuiRequest(peer, new JsonObject
         {
             ["target"] = "tab", ["thing"] = thing, ["tab"] = tab, ["draw"] = draw, ["on"] = "thing", ["field"] = field, ["value"] = value,
         });
     }
 
-    private Task<JsonObject> Gui(Peer peer, JsonObject request)
-    {
-        return DrawnAsync(peer, "gui", "gui_set", request);
-    }
-
     /// <summary>
     /// Requests an action that answers once the peer's game has drawn, and is BLOCKED when the game draws nothing. The
-    /// action must reset the count that the harness's "gui status" reports.
+    /// action must reset the count that the harness's "gui status" reports. For an action whose request "gui status"
+    /// does not know, so that it never reports it as waiting; the harness's WaitDrawn needs that.
     /// </summary>
     protected async Task<JsonObject> DrawnAsync(Peer peer, string action, string phase, JsonObject request)
     {
@@ -308,10 +304,11 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         catch (TimeoutException)
         {
             var status = await peer.EventAsync("gui status", "gui_status", ct);
-            // RimWorld 1.7's engine runs no OnGUI for a covered or hidden game window.
+            // RimWorld 1.7's engine runs no OnGUI for a window that is not shown.
             if ((int?)status["events"] == 0)
-                throw new CaseBlocked($"the {peer.Role} game ran no OnGUI: its window was covered or minimized, "
-                    + "and RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible");
+                throw new CaseBlocked($"the {peer.Role} game drew nothing: 0 OnGUI events while '{action}' waited. "
+                    + "RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible, the session "
+                    + "unlocked and the display on, and run the suite again");
             throw new CaseFailure($"{peer.Role} did not make the change: {status.ToJsonString()}");
         }
     }
@@ -370,12 +367,11 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
 
     /// <summary>
     /// Uses the controls of a mod's settings window on one peer, one in each draw, then closes it; see the use settings
-    /// action.
+    /// action. BLOCKED when the peer draws nothing. A request that times out is given up, so the next one can start.
     /// </summary>
     protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
         int idle = 0, bool hold = false, JsonObject? state = null)
     {
-        RequireDrawing(peer, "use settings");
         var request = new JsonObject
         {
             ["mod"] = mod, ["idle"] = idle, ["hold"] = hold,
@@ -390,8 +386,8 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         }
 
         // The answer belongs to the event it came in; a case adds a copy to its evidence.
-        var used = (JsonObject)(await peer.RequestAsync("use settings", "settings_used", request, ct,
-            timeoutSeconds: 30)).DeepClone();
+        var used = (JsonObject)(await WaitDrawn(peer, "use settings", "settings_used", request, timeoutSeconds: 30,
+            status: "give up settings")).DeepClone();
         return (string?)used["missing"] is { } missing
             ? throw new CaseFailure($"The settings window of {mod} drew no control \"{missing}\"", used)
             : used;
