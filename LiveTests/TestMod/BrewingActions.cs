@@ -36,6 +36,7 @@ public static partial class Actions
     private static int iconsBefore;
     private static bool drawingProcessorTab;
     private static bool iconPressed;
+    private static string iconRequestId;
 
     private static void RegisterBrewing()
     {
@@ -132,7 +133,8 @@ public static partial class Actions
         Emit("brewing_layout", new { center = center.ToString(), drinker = drinker.thingIDNumber });
     }
 
-    // Inspirations ask for work a colonist can do, and some traits refuse drinks, so neither is left to chance.
+    // Inspirations ask for work a colonist can do, some traits refuse drinks, and an ascetic has no thoughts about the taste
+    // of one, so none of these is left to chance.
     private static Pawn NewDrinker()
     {
         for (var attempt = 0; attempt < 200; attempt++)
@@ -140,7 +142,8 @@ public static partial class Actions
             var pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
                 forceGenerateNewPawn: true, canGeneratePawnRelations: false, mustBeCapableOfViolence: true, fixedBiologicalAge: 30,
                 fixedChronologicalAge: 30));
-            if (pawn.CombinedDisabledWorkTags == WorkTags.None && !pawn.story.traits.HasTrait(TraitDefOf.DrugDesire))
+            if (pawn.CombinedDisabledWorkTags == WorkTags.None && !pawn.story.traits.HasTrait(TraitDefOf.DrugDesire)
+                && !pawn.story.traits.HasTrait(TraitDefOf.Ascetic))
             {
                 foreach (var skill in pawn.skills.skills)
                 {
@@ -331,6 +334,8 @@ public static partial class Actions
         iconPressed = false;
         iconToPress = icon;
         iconIndex = Int(request, "nth", 0);
+        // The tab draws after this request is over.
+        iconRequestId = RequestId;
     }
 
     private static void ProcessorTabStarts()
@@ -355,12 +360,12 @@ public static partial class Actions
         if (iconPressed)
         {
             iconPressed = false;
-            Emit("processor_icon", new { pressed = true });
+            Emit("processor_icon", new { pressed = true }, iconRequestId);
         }
         else if (iconToPress != null)
         {
             iconToPress = null;
-            Emit("processor_icon", new { pressed = false });
+            Emit("processor_icon", new { pressed = false }, iconRequestId);
         }
     }
 
