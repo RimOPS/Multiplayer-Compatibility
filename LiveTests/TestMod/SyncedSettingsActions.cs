@@ -28,6 +28,7 @@ public static partial class Actions
     private static readonly Queue<(string Control, JsonElement Value)> ControlSteps = new();
     private static readonly List<object> ControlsUsed = [];
     private static Dialog_ModSettings controlWindow;
+    private static string controlRequestId;
     private static bool controlsHooked, controlUsedThisDraw, controlWindowDrawing;
     private static JsonElement? controlCloseState;
     private static int slidersDrawn;
@@ -138,6 +139,7 @@ public static partial class Actions
         HookGui();
         guiEvents = 0;
         lastGuiError = null;
+        controlRequestId = RequestId;
         controlWindow = new Dialog_ModSettings(mod);
         Find.WindowStack.Add(controlWindow);
     }
@@ -347,7 +349,7 @@ public static partial class Actions
         {
             used = ControlsUsed.ToArray(), draws = controlDraws, missing,
             at_close = controlCloseState is { } state ? StateOf(state) : null,
-        });
+        }, controlRequestId);
     }
 
     /// <summary>
