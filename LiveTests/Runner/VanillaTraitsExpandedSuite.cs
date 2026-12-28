@@ -59,7 +59,7 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
             new("VTE08", "Client drafts cowards beside an enemy; one flees, alike on both peers", CowardAsync),
             new("VTE09", "Client banishes an animal, before and after a rejoin; a menagerist's mood follows on both peers", AnimalsAsync),
             new("VTE10", "Client unticks traits in the mod's settings during the game; new colonists get the same traits on both peers",
-                SettingsAsync),
+                SettingsAsync) { NeedsWindow = true },
             new("VTE11", "Client rejoins while absent-minded colonists follow orders, and drafts them; both peers stay alike",
                 DraftAfterRejoinAsync),
             new("VTE12", "Client rejoins and orders absent-minded colonists to equip weapons at their feet, as with Royalty and Biotech; both peers stay alike",
@@ -167,6 +167,13 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
     {
         await OrderToMineAsync();
         await WarmJoinAsync();
+        var joined = await PeersAsync();
+        // One of them may have forgotten the order already.
+        if (!FourNames.Any(n => (bool)Pawn(joined, n)["remembers_order"]!))
+        {
+            throw new CaseFailure("setup: the mod remembers none of the orders", joined);
+        }
+
         foreach (var name in FourNames)
         {
             await DraftAsync(name);
@@ -220,7 +227,9 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
         }
     }
 
-    // The orders of the four end while the game is paused. Then it runs past the mod's next rolls, once a second.
+    // The orders of the four end while the game is paused. Then it runs past the mod's next rolls, once a second. The mod drops
+    // an ended order at such a roll, unless the colonist's job is the same object by then. So what it remembered while paused
+    // counts too, but after the run: a desync is the clearer failure.
     private async Task<JsonNode> OrdersEndAsync(Func<JsonNode, bool> ended)
     {
         // Each peer's own report: a difference between them shows why the game desyncs, but the desync is what counts.
@@ -239,7 +248,8 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
         {
             await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 180 }, timeoutSeconds: 60);
             var after = await PeersAsync();
-            return Check(FourNames.All(n => ended(Pawn(after, n)) && !(bool)Pawn(after, n)["remembers_order"]!),
+            return Check(FourNames.All(n => ended(Pawn(after, n)) && !(bool)Pawn(after, n)["remembers_order"]!
+                    && reports.All(r => !(bool)Pawn(r.Value!.AsObject(), n)["remembers_order"]!)),
                 "The mod still remembers an order that ended", ("ended", reports), ("after", after));
         }
         catch (CaseFailure e)
@@ -364,7 +374,8 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
         string[] traits = ["VTE_Eccentric", "VTE_Clumsy", "VTE_Neat", "VTE_Coward"];
         await LayOutAsync([Colonist("rebel", "VTE_Rebel", 0)]);
         var before = await PeersAsync();
-        try
+        // Without the cleanup, the client's next start would leave the traits out.
+        return await WithCleanup(async () =>
         {
             await UseSettingsAsync(client, ModId, Ticks(traits, false));
             await host.RequestAsync("newcomers", "newcomers", new JsonObject { ["count"] = 12 }, ct);
@@ -372,12 +383,7 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
             var after = await PeersAsync();
             return Check((int)after["trait_defs"]! == (int)before["trait_defs"]! && after["pawns"]!.AsObject().Count == 13,
                 "The settings changed the traits of the running game", ("before", before), ("after", after));
-        }
-        finally
-        {
-            // The client's next start would leave the traits out.
-            await UseSettingsAsync(client, ModId, Ticks(traits, true));
-        }
+        }, () => UseSettingsAsync(client, ModId, Ticks(traits, true)));
     }
 
     private static (string, JsonNode)[] Ticks(string[] traits, bool on)
