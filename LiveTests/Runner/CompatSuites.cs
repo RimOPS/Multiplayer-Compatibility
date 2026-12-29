@@ -38,6 +38,7 @@ internal static partial class Suites
         VanillaSocialInteractionsSuite.Definition,
         QualityBuilderSuite.Definition,
         VfePiratesSuite.Definition,
+        VpeMorePlantsSuite.Definition,
         Insectoids2Suite.Definition,
         TheGeneratorSuite.Definition,
         LoadOnlySuite.Define("designator-shapes", "Designator Shapes; its undo history is per player", "DS",
