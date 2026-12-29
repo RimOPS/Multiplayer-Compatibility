@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
-using Multiplayer.API;
 using RimWorld;
 using Verse;
 
@@ -23,8 +22,7 @@ namespace Multiplayer.Compat
         {
             var type = AccessTools.TypeByName("VFE_Settlers.Utilities.UtilityEvent");
 
-            // Protection fee event
-            MP.RegisterSyncDialogNodeTree(type, "ProtectionFee");
+            // Protection fee event. Multiplayer itself makes the dialog of a map's incident one that all players share.
             ProtectionFeeChoices.Patch(type);
             // Caravan gizmo - turn in wanted criminal to settlement. The criminal is gone when two players press it at once.
             MpCompat.RegisterLambdaDelegate(type, "CommandTurnInWanted", 0)[0].CancelIfAnyFieldNull();
