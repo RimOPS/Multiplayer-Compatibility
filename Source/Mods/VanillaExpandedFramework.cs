@@ -156,6 +156,10 @@ namespace Multiplayer.Compat
             else
                 MpCompat.RegisterLambdaDelegate("VEF.AnimalBehaviours.Pawn_GetGizmos_Patch", "Postfix", 1);
 
+            // Stop or allow the digging of an animal trained to obey (Odyssey).
+            MpCompat.RegisterLambdaMethod("VEF.AnimalBehaviours.CompDigWhenHungry", "CompGetGizmosExtra", 0, 1);
+            MpCompat.RegisterLambdaMethod("VEF.AnimalBehaviours.CompDigPeriodically", "CompGetGizmosExtra", 0, 1);
+
             // Read in the tick, from each player's own settings. Some do more than their name says: hovering is what a step
             // costs, the particles are gas and filth on the map, and an animal that changes its graphic by the terrain also
             // changes its hediffs. The one left out, flagResurrection, only changes a hediff's label;
