@@ -1,8 +1,8 @@
 # Multiplayer Compatibility coverage
 
-Of the 60 most subscribed Workshop items on 2026-12-20, **27** have a dedicated suite.
-Twenty-one exercise gameplay and six check loading only. The other 33 have suite tickets in the backlog.
-The 27 account for 63.3% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
+Of the 60 most subscribed Workshop items on 2026-12-20, **28** have a dedicated suite.
+Twenty-two exercise gameplay and six check loading only. The other 32 have suite tickets in the backlog.
+The 28 account for 64.5% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
 
 Use `multiplayer-compat-livetests --help` to list suites and `--suite <name>` to run one.
 See [Running it](README.md#running-it) for setup.
@@ -69,7 +69,7 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 29 | [RPG Style Inventory Revamped](https://steamcommunity.com/sharedfiles/filedetails/?id=2478833213) | 581,253 | yes |  | [GitHub](https://github.com/catgirlfighter/-1.0-RPG-Style-Inventory-V3.0-) | `RPGStyleInventory.cs` | rpg-style-inventory, common-sense-rpg-inventory | Extend RIMW-36, `8224f7d` |
 | 30 | [Replace Stuff - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3526354009) | 557,630 | yes |  | [GitHub](https://github.com/MemeGoddess/RimWorld-ReplaceStuff) | `ReplaceStuff.cs` | replace-stuff | Suite RIMW-18, fixed RIMW-94 through RIMW-98 |
 | 31 | [QualityBuilder](https://steamcommunity.com/sharedfiles/filedetails/?id=754637870) | 521,966 | no |  | [GitHub (continuation)](https://github.com/pkp24/QualityBuilder) | `QualityBuilder.cs` | quality-builder | Suite RIMW-22, `72bacae`, open RIMW-91 and RIMW-72 |
-| 32 | [Vanilla Factions Expanded - Settlers](https://steamcommunity.com/sharedfiles/filedetails/?id=2052918119) | 506,796 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Settlers) | `VanillaFactionsSettlers.cs` | — | Suite RIMW-164 |
+| 32 | [Vanilla Factions Expanded - Settlers](https://steamcommunity.com/sharedfiles/filedetails/?id=2052918119) | 506,796 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Settlers) | `VanillaFactionsSettlers.cs` | vfe-settlers | Suite RIMW-164 |
 | 33 | [Vanilla Factions Expanded - Pirates](https://steamcommunity.com/sharedfiles/filedetails/?id=2723801948) | 488,112 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Pirates) | `VanillaFactionsPirates.cs` | vfe-pirates | — |
 | 34 | [Vanilla Plants Expanded - More Plants](https://steamcommunity.com/sharedfiles/filedetails/?id=2748889667) | 470,527 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-MorePlants) | `VanillaPlantsMorePlants.cs` | — | Suite RIMW-165 |
 | 35 | [Misc. Training](https://steamcommunity.com/sharedfiles/filedetails/?id=717575199) | 465,964 | yes |  | Workshop | `MiscTraining.cs` | misc-training | Suite RIMW-19, fixed RIMW-41 |
@@ -146,10 +146,15 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
   and inspirations it gives, two of its settings (all fourteen sync the same way), teaching, venting to a friend and
   building side by side. The mod's gatherings and memories of events have no case: the game starts them by itself in the tick.
   Both game windows must be visible for it.
+- `vfe-settlers` (RIMW-164) covers the protection fee and its answers, also after a join and with a letter open, turning
+  in a criminal alive and dead, five finger fillet, the mod's settings, and a bounty with its hideout. The hideout runs on
+  the game's own random numbers and guards the mod, not a line of the patch. The runner downloads the mod from the
+  Workshop. A suite's storyteller stands still, so the test fires the raid the mod planned. The chemshine barrel, whose
+  buttons are the framework's, and the settlers' towns have no case.
 - `common-sense-rpg-inventory` tests the unload controls with both mods active. In `mod-settings` (RIMW-31),
   Common Sense's SET10a and SET10b are blocked because the test meals already stay apart in vanilla.
 - Both game windows must be visible for the GUI cases in `vanilla-furniture-expanded`, `vanilla-hair-expanded`,
-  `vfe-pirates`, `vfe-factory` and `vqe-the-generator`. A headless run reports these and every other case that needs a
+  `vfe-pirates`, `vfe-factory`, `vfe-settlers` and `vqe-the-generator`. A headless run reports these and every other case that needs a
   drawn window BLOCKED. The framework's production overclock case uses a Factory
   smelter. Ability autocast and the hire dialog still lack cases.
 
