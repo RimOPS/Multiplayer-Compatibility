@@ -20,6 +20,7 @@ namespace Multiplayer.Compat
             // Toggle allow cut (1), allow sow (3)
             MpCompat.RegisterLambdaMethod("VanillaPlantsExpandedMorePlants.Zone_GrowingAquatic", "GetGizmos", 1, 3);
             MpCompat.RegisterLambdaMethod("VanillaPlantsExpandedMorePlants.Zone_GrowingSandy", "GetGizmos", 1, 3);
+            MpCompat.RegisterLambdaMethod("VanillaPlantsExpandedMorePlants.Zone_GrowingFlowerGarden", "GetGizmos", 1, 3);
 
             // The mod counts each kind's zone colors since RimWorld started, so a player who joins would get other colors than
             // the host. Multiplayer resets the game's own counters on every load, but doesn't know about these.
