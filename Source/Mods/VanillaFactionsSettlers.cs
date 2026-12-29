@@ -21,8 +21,8 @@ namespace Multiplayer.Compat
             // Protection fee event
             MP.RegisterSyncDialogNodeTree(type, "ProtectionFee");
             ProtectionFeeChoices.Patch(type);
-            // Caravan gizmo - turn in wanted criminal to settlement.
-            MpCompat.RegisterLambdaDelegate(type, "CommandTurnInWanted", 0);
+            // Caravan gizmo - turn in wanted criminal to settlement. The criminal is gone when two players press it at once.
+            MpCompat.RegisterLambdaDelegate(type, "CommandTurnInWanted", 0)[0].CancelIfAnyFieldNull();
             // Five fingers fillet table
             PatchingUtilities.PatchUnityRand("VFE_Settlers.JobGivers.JobDriver_PlayFiveFingerFillet:WatchTickAction", false);
         }
