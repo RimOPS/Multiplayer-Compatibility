@@ -502,7 +502,7 @@ public static partial class Actions
     private static int? RewardFor(Pawn criminal) =>
         criminal.health.hediffSet.hediffs.Select(WantedComp).Where(c => c != null).Select(c => (int?)ReadPath(c, "Reward")).FirstOrDefault();
 
-    // The people on the hideout's map, and the criminal among them.
+    // The people on the hideout's map, the criminal among them, and whether the mod's letter points him out.
     private static object HideoutState()
     {
         var map = NewestHideout().Map;
@@ -510,6 +510,7 @@ public static partial class Actions
         {
             wanted = map.mapPawns.AllPawnsSpawned.Where(p => RewardFor(p) != null).Select(p => $"{p.Name.ToStringFull}, {RewardFor(p)}").ToArray(),
             people = map.mapPawns.AllPawnsSpawned.OrderBy(p => p.thingIDNumber).Select(p => $"{p.kindDef.defName}#{p.thingIDNumber} at {p.Position}").ToArray(),
+            pointed_out = Find.LetterStack.LettersListForReading.Any(l => l.Label.ToString() == "VFES_Target".Translate()),
             buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial).Count,
         };
     }

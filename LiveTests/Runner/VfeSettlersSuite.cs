@@ -236,6 +236,13 @@ internal sealed class VfeSettlersSuite : CompatSuite
         await WaitCaravanSentAsync(sent);
         await RunUntilArrivedAsync(sent);
         var hideout = await StateAsync("hideout", h => h["wanted"]!.AsArray().Count == 1 && h["people"]!.AsArray().Count > 2);
+        if (!(bool)hideout["pointed_out"]!)
+        {
+            // A bug of the mod, alike in both games and in single player: the criminal is also a free pawn of the world, and
+            // now and then the game makes him one of the hideout's guards. The mod's own step then finds nobody to place.
+            ExpectError("Error in GenStep.*ArgumentOutOfRange");
+        }
+
         return Evidence(("bounty", bounty), ("hideout", hideout));
     }
 
