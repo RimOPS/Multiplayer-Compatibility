@@ -76,6 +76,16 @@ internal sealed class VaeEndangeredSuite : CompatSuite
             new("VAEE10", "Rare animals pass by; the same ones in both games", PassingAsync),
             new("VAEE11", "The animal is walking away when the client confirms too; it leaves once in both games", () => AttributedAsync(WalkingAsync)),
             new("VAEE12", "Client switches all of the framework's animal options off and on during the game; both games' penguin obeys", OptionsAsync) { NeedsWindow = true },
+            // Best effort: written from the framework's code for a game with Odyssey, and never run with it, as we have no
+            // computer with that DLC. The first run with it may need corrections here.
+            new("VAEE14", "Client stops and allows a trained animal's digging when hungry; it obeys in both games",
+                () => ButtonAsync("DigWhenHungry", "VEF_DisableDigging", "VEF_EnableDigging", Penguin, food: 10), Dlc.Odyssey),
+            new("VAEE15", "Client stops and allows a trained animal's digging at intervals; it obeys in both games",
+                () => ButtonAsync("DigPeriodically", "VEF_DisableDigging", "VEF_EnableDigging"), Dlc.Odyssey),
+            new("VAEE16", "Client stops and allows a trained animal's gas; it obeys in both games",
+                () => ButtonAsync("GasProducer", "VEF_DisableGas", "VEF_EnableGas"), Dlc.Odyssey),
+            new("VAEE17", "Client stops and allows a trained animal's decaying of corpses; it obeys in both games",
+                () => ButtonAsync("CorpseDecayer", "VEF_DisableCorpseDecaying", "VEF_EnableCorpseDecaying"), Dlc.Odyssey),
             // Last, as the client's game keeps the options of its own file.
             new("VAEE13", "Client joins with digging switched off in their own settings; the penguin digs up the same fish in both games", OwnOptionsAsync),
         ];
@@ -304,6 +314,29 @@ internal sealed class VaeEndangeredSuite : CompatSuite
             new XElement(Digging, value), new XElement(Lives, value))).ToString();
     }
 
+    // The switch stays off only for an animal with the training, which is Odyssey's.
+    private async Task<JsonNode> ButtonAsync(string behaviour, string stop, string allow, string kind = Husky, int food = 100)
+    {
+        await LayOutAsync(kind, food, behaviour);
+        await PressLabel(client, Animal, stop);
+        var off = await StateAsync("behaviour", b => !(bool)b["on"]!);
+        // Each of these animals has a turn at least every 120 ticks.
+        await RunAsync(1_200);
+        var idle = await StateAsync("behaviour");
+        if ((bool)idle["on"]! || (bool)idle["acted"]!)
+        {
+            throw new CaseFailure("The animal goes on though it was stopped", Evidence(("off", off), ("idle", idle)));
+        }
+
+        await PressLabel(client, Animal, allow);
+        var on = await StateAsync("behaviour", b => (bool)b["on"]!);
+        await RunUntilStoppedAsync("animal acted", new JsonObject { ["within"] = 10_000 }, "Ultrafast");
+        var acted = await StateAsync("behaviour", b => (bool)b["acted"]!);
+        // A client that joins has the animal without the behaviour that the layout gave it, so it must not stay.
+        await LayOutAsync(null);
+        return Evidence(("off", off), ("idle", idle), ("on", on), ("acted", acted));
+    }
+
     private async Task<JsonNode> PassingAsync()
     {
         await LayOutAsync(null);
@@ -320,7 +353,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
     }
 
     // Paused, with both players at the colony.
-    private async Task<JsonNode> LayOutAsync(string? kind, int food = 100)
+    private async Task<JsonNode> LayOutAsync(string? kind, int food = 100, string? behaviour = null)
     {
         await host.InvokeAsync("pause", ct);
         foreach (var peer in Peers)
@@ -329,7 +362,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
         }
 
         await WaitPair(p => p.All(v => (string?)v["view"] == "map"));
-        await host.RequestAsync("animal layout", "animal_layout", new JsonObject { ["kind"] = kind, ["food"] = food }, ct);
+        await host.RequestAsync("animal layout", "animal_layout", new JsonObject { ["kind"] = kind, ["food"] = food, ["behaviour"] = behaviour }, ct);
         return await StateAsync("release", r => (string?)r["animal"]?["kind"] == kind && (kind == null || (bool)r["animal"]!["tame"]!));
     }
 
