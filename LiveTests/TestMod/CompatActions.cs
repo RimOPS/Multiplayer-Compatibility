@@ -37,6 +37,7 @@ public static partial class Actions
         RegisterMinimap();
         RegisterVehicles();
         RegisterRoads();
+        RegisterEndangered();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
     }
