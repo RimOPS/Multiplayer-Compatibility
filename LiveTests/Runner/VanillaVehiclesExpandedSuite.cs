@@ -398,10 +398,12 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
 
     private Task RunFastAsync(int ticks) => RunFastAsync("ticks", ticks + 60, new JsonObject { ["count"] = ticks });
 
+    // By the map's clock: after a fight, such as VVE06, the game holds the map at normal speed, and its own clock runs ahead.
     private Task RunFastAsync(string until, int within, JsonObject? with = null)
     {
         with ??= [];
         with["within"] = within;
+        with["clock"] = "map";
         return RunUntilStoppedAsync(until, with, "Ultrafast", WaitSeconds);
     }
 

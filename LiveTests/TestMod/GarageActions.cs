@@ -280,7 +280,7 @@ public static partial class Actions
     // How long a door still moves, or 0 for one that does not.
     private static int TicksLeft(Thing door, string field)
     {
-        return door is not { Spawned: true } ? 0 : Math.Max(0, (int)ReadPath(door, field) - Find.TickManager.TicksGame);
+        return door is not { Spawned: true } ? 0 : Math.Max(0, (int)ReadPath(door, field) - door.Map.AsyncTime().mapTicks);
     }
 
     private static ThingComp CompOf(ThingWithComps thing, string type)
@@ -303,7 +303,7 @@ public static partial class Actions
         var worker = CrewMember(Worker);
         return new
         {
-            tick = Find.TickManager.TicksGame,
+            tick = map.AsyncTime().mapTicks,
             doors = map.listerThings.AllThings.Where(type.IsInstanceOfType).OrderBy(d => d.Position.x).ToDictionary(
                 d => (d.Position.x - center.x).ToString(),
                 d => new
@@ -336,7 +336,7 @@ public static partial class Actions
         var map = vehicle.Map;
         return new
         {
-            tick = Find.TickManager.TicksGame,
+            tick = map.AsyncTime().mapTicks,
             fuel = (float)ReadPath(vehicle, "CompFueledTravel.Fuel"),
             fridge_on = CompOf(vehicle, "CompRefrigerator") is { } fridge ? (bool)ReadPath(fridge, "enabled") : (bool?)null,
             charges = CompOf(vehicle, "CompReloadableWithVerbs") is { } smoke ? (int)ReadPath(smoke, "RemainingCharges") : (int?)null,
