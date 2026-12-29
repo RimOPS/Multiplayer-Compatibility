@@ -14,6 +14,11 @@ namespace Multiplayer.Compat
     [MpCompatFor("OskarPotocki.VanillaFactionsExpanded.SettlersModule")]
     class VanillaFactionsSettlers
     {
+        private static AccessTools.FieldRef<object> _settings;
+        private static AccessTools.FieldRef<object, int> _minReward;
+        private static AccessTools.FieldRef<object, int> _maxReward;
+        private static AccessTools.FieldRef<object, bool> _chemsined;
+
         public VanillaFactionsSettlers(ModContentPack mod)
         {
             var type = AccessTools.TypeByName("VFE_Settlers.Utilities.UtilityEvent");
@@ -25,6 +30,21 @@ namespace Multiplayer.Compat
             MpCompat.RegisterLambdaDelegate(type, "CommandTurnInWanted", 0)[0].CancelIfAnyFieldNull();
             // Five fingers fillet table
             PatchingUtilities.PatchUnityRand("VFE_Settlers.JobGivers.JobDriver_PlayFiveFingerFillet:WatchTickAction", false);
+
+            // Read from each player's own file while the game runs: the range of a new bounty, and whether a muffalo goes
+            // for chemshine.
+            var modType = AccessTools.TypeByName("VFE_Settlers.VFESMod");
+            var settingsType = AccessTools.TypeByName("VFE_Settlers.VFESModSettings");
+            _settings = AccessTools.StaticFieldRefAccess<object>(AccessTools.DeclaredField(modType, "settings"));
+            _minReward = AccessTools.FieldRefAccess<int>(settingsType, "MinReward");
+            _maxReward = AccessTools.FieldRefAccess<int>(settingsType, "MaxReward");
+            _chemsined = AccessTools.FieldRefAccess<bool>(settingsType, "Chemsined");
+            SyncedModSettings.Register(mod, modType,
+            [
+                new SyncedModSettings.Setting<int>("MinReward", () => ref _minReward(_settings())),
+                new SyncedModSettings.Setting<int>("MaxReward", () => ref _maxReward(_settings())),
+                new SyncedModSettings.Setting<bool>("Chemsined", () => ref _chemsined(_settings())),
+            ]);
         }
     }
 
