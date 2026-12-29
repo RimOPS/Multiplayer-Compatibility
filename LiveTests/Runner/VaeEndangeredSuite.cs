@@ -1,10 +1,12 @@
 using System.Text.Json.Nodes;
+using System.Xml.Linq;
 
 namespace LiveTests.Runner;
 
 /// <summary>
 /// Vanilla Animals Expanded - Endangered: the button that releases a tame animal to the wild, with its confirmation, and the
-/// animals that feed themselves or pass by. The client presses and confirms, unless a case says otherwise.
+/// animals that feed themselves or pass by, also with other options for them. The client presses and confirms, unless a case
+/// says otherwise.
 /// </summary>
 internal sealed class VaeEndangeredSuite : CompatSuite
 {
@@ -21,6 +23,18 @@ internal sealed class VaeEndangeredSuite : CompatSuite
     private const int Thanks = 2;
 
     private static readonly string[] Thankful = ["OutlanderCivil", "OutlanderRough", "TribeCivil", "TribeRough"];
+
+    // Vanilla Expanded Framework's options for animal behaviours, and the one that only changes a label.
+    private const string OptionsClass = "VEF.AnimalBehaviours.AnimalBehaviours_Mod", Digging = "flagDigWhenHungry", Lives = "flagResurrection";
+
+    // How the options' labels in the settings window start.
+    private static readonly string[] OptionLabels =
+    [
+        "Allow corpse decaying", "Allow digging when hungry", "Allows animals digging for things", "Allow animal particles",
+        "Allow asexual", "Allow \"blink\"", "Allow animals building", "Allow animals recharging", "Allow animals' eggs",
+        "Allow animals \"hovering\"", "Allow animals changing graphics", "Allows animals causing", "Allow health regeneration",
+        "Allow animals to auto-resurrect", "Allow some animals to be untameable",
+    ];
 
     // The longest an animal takes to the edge of the map, at a jog.
     private const int WalkTicks = 20_000;
@@ -61,6 +75,9 @@ internal sealed class VaeEndangeredSuite : CompatSuite
             new("VAEE09", "A hungry rockhopper penguin digs up fish; the same fish in both games", PenguinAsync),
             new("VAEE10", "Rare animals pass by; the same ones in both games", PassingAsync),
             new("VAEE11", "The animal is walking away when the client confirms too; it leaves once in both games", () => AttributedAsync(WalkingAsync)),
+            new("VAEE12", "Client switches all of the framework's animal options off and on during the game; both games' penguin obeys", OptionsAsync) { NeedsWindow = true },
+            // Last, as the client's game keeps the options of its own file.
+            new("VAEE13", "Client joins with digging switched off in their own settings; the penguin digs up the same fish in both games", OwnOptionsAsync),
         ];
     }
 
@@ -203,8 +220,88 @@ internal sealed class VaeEndangeredSuite : CompatSuite
     private async Task<JsonNode> PenguinAsync()
     {
         await LayOutAsync(Penguin, food: 10);
+        return await DigAsync();
+    }
+
+    private async Task<JsonNode> DigAsync()
+    {
         await RunUntilStoppedAsync("fish dug", new JsonObject { ["within"] = 10_000 }, "Ultrafast");
         return await StateAsync("animals", a => a["fish"]!.AsArray().Count > 0);
+    }
+
+    private async Task<JsonNode> OptionsAsync()
+    {
+        await LayOutAsync(Penguin, food: 10);
+        var off = await SwitchOptionsAsync(false);
+        // A hungry one that may dig does so in its first ticks.
+        await RunAsync(300);
+        var idle = await StateAsync("animals");
+        if (idle["fish"]!.AsArray().Count > 0)
+        {
+            throw new CaseFailure("The penguin digs though the option is off", Evidence(("off", off), ("idle", idle)));
+        }
+
+        var on = await SwitchOptionsAsync(true);
+        return Evidence(("off", off), ("idle", idle), ("on", on), ("dug", await DigAsync()));
+    }
+
+    // Every option but the one for a label is the game's, so the host's game has the client's change too.
+    private async Task<JsonNode> SwitchOptionsAsync(bool value)
+    {
+        await UseSettingsAsync(client, VanillaExpandedFramework.PackageId, OptionLabels.Select(l => (l, (JsonNode)value)).ToArray(),
+            modClass: OptionsClass);
+        // The change is a command, which a paused game runs too.
+        return await OptionsStateAsync((name, onHost, onClient) => onClient == value && onHost == (name == Lives || value));
+    }
+
+    // The two games' options, once each is as it should be.
+    private async Task<JsonNode> OptionsStateAsync(Func<string, bool, bool, bool> right)
+    {
+        JsonNode? options = null;
+        string[] wrong = [];
+        try
+        {
+            await Until(async () =>
+            {
+                var onHost = (await host.EventAsync("animal options", "animal_options", ct))["options"]!.AsObject();
+                var onClient = (await client.EventAsync("animal options", "animal_options", ct))["options"]!.AsObject();
+                options = Evidence(("host", onHost), ("client", onClient));
+                wrong = onHost.Where(o => !right(o.Key, (bool)o.Value!, (bool)onClient[o.Key]!)).Select(o => o.Key).ToArray();
+                return onHost.Count == OptionLabels.Length && wrong.Length == 0;
+            }, 10, "The options are not as they should be");
+        }
+        catch (TimeoutException)
+        {
+            throw new CaseFailure("These options are not as they should be in the two games: " + string.Join(", ", wrong), options);
+        }
+
+        return options!;
+    }
+
+    private async Task<JsonNode> OwnOptionsAsync()
+    {
+        var file = VanillaExpandedFramework.PackageId + ":AnimalBehaviours_Mod";
+        client.WriteModConfigs(new Dictionary<string, string> { [file] = OptionsFile(false) });
+        try
+        {
+            var join = await WarmJoinAsync();
+            await LayOutAsync(Penguin, food: 10);
+            // The label's option shows that the client's game has read the file.
+            await OptionsStateAsync((name, onHost, onClient) => name != Lives || (onHost && !onClient));
+            var dug = await DigAsync();
+            var options = await OptionsStateAsync((name, onHost, onClient) => onHost && onClient == (name != Lives));
+            return Evidence(("join", join), ("dug", dug), ("options", options));
+        }
+        finally
+        {
+            client.WriteModConfigs(new Dictionary<string, string> { [file] = OptionsFile(true) });
+        }
+    }
+
+    private static string OptionsFile(bool value)
+    {
+        return new XElement("SettingsBlock", new XElement("ModSettings", new XAttribute("Class", "VEF.AnimalBehaviours.AnimalBehaviours_Settings"),
+            new XElement(Digging, value), new XElement(Lives, value))).ToString();
     }
 
     private async Task<JsonNode> PassingAsync()

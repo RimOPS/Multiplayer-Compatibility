@@ -97,6 +97,17 @@ public static partial class Actions
         Emit("animal_killed", new { });
     }
 
+    /// <summary>Vanilla Expanded Framework's options for animal behaviours, as this peer's game has them now.</summary>
+    [DebugAction(Category, "Live: animal options", allowedGameStates = AllowedGameStates.Playing)]
+    public static void AnimalOptions()
+    {
+        Emit("animal_options", new
+        {
+            options = AccessTools.GetDeclaredFields(AccessTools.TypeByName("VEF.AnimalBehaviours.AnimalBehaviours_Settings"))
+                .Where(f => f.IsStatic && f.FieldType == typeof(bool)).ToDictionary(f => f.Name, f => (bool)f.GetValue(null)),
+        });
+    }
+
     // The animal as a player finds it on the map, and what every faction thinks of the colony.
     private static object ReleaseState()
     {

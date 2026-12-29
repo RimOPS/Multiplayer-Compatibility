@@ -146,11 +146,13 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
   and inspirations it gives, two of its settings (all fourteen sync the same way), teaching, venting to a friend and
   building side by side. The mod's gatherings and memories of events have no case: the game starts them by itself in the tick.
   Both game windows must be visible for it.
-- `vae-endangered` (RIMW-166) covers the button that releases an animal to the wild: confirmed, canceled, by both players
-  at once or one after the other, through a join, with the animal gone or dead by the answer, and with the mod's option for
-  all animals on for the client only. The pangolin that eats ants, the penguin that digs up fish
-  and the animals that pass by act by themselves, and guard the mod, not a line of the patch. The runner downloads the mod
-  from the Workshop. Releasing an animal from a pocket map has no case.
+- `vae-endangered` (RIMW-166) covers the button that releases an animal to the wild: confirmed, canceled, by both
+  players at once or one after the other, through a join, with the animal gone or dead by the answer, and with the
+  mod's option for all animals on for the client only. It also covers the framework's options for animal behaviours,
+  changed during the game or different at the join; of these only digging acts on this mod's animals. The pangolin
+  that eats ants, the penguin that digs up fish and the animals that pass by act by themselves, and guard the mod, not
+  a line of the patch. The runner downloads the mod from the Workshop. Releasing an animal from a pocket map has no
+  case.
 - `common-sense-rpg-inventory` tests the unload controls with both mods active. In `mod-settings` (RIMW-31),
   Common Sense's SET10a and SET10b are blocked because the test meals already stay apart in vanilla.
 - Both game windows must be visible for the GUI cases in `vanilla-furniture-expanded`, `vanilla-hair-expanded`,
@@ -201,6 +203,7 @@ including the Smarter Construction cache fix (`ebee5cc`) and the Performance Opt
 | vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 | misc-training | Repair changed the shooting range and its home-area cell on one peer. Auto-rearm also changed locally. The current cases are MT01 and MT02. | RIMW-41 (`7cfcf7c`) |
 | vae-endangered | Confirming that an animal is released after it had left the map or died logged an error in both games: in multiplayer the game goes on while the mod asks, and the mod counts on an animal on a map. Now nothing happens. VAEE05 and VAEE06 cover it | RIMW-166 |
+| vae-endangered | Fourteen of Vanilla Expanded Framework's options for animal behaviours came from each player's own settings, so a client who switched digging off desynced the games when a penguin dug up fish. They now belong to the game, for every mod that uses these behaviours. VAEE12 and VAEE13 cover the options | RIMW-166 |
 | replace-stuff | The replace designator lost the chosen material. Fog checks depended on the viewed map and local toggle. Bridge cancellation read the local selection. A join could lose shelf storage settings. | RIMW-94 through RIMW-98 (`c6c74c8`) |
 
 ## Adding a suite

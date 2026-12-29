@@ -33,7 +33,7 @@ namespace Multiplayer.Compat
                 (PatchAbilities, "Abilities", true),
                 (PatchHireableFactions, "Hireable Factions", false),
                 (PatchVanillaFurnitureExpanded, "Vanilla Furniture Expanded", true),
-                (PatchAnimalBehaviour, "Animal Behaviour", false),
+                (() => PatchAnimalBehaviour(mod), "Animal Behaviour", false),
                 (PatchMVCF, "Multi-Verb Combat Framework", false),
                 (PatchVanillaApparelExpanded, "Vanilla Apparel Expanded", false),
                 (PatchPipeSystem, "Pipe System", true),
@@ -127,7 +127,7 @@ namespace Multiplayer.Compat
         private static void PatchVanillaApparelExpanded() 
             => MpCompat.RegisterLambdaMethod("VEF.Apparels.CompSwitchApparel", "CompGetWornGizmosExtra", 0);
 
-        private static void PatchAnimalBehaviour()
+        private static void PatchAnimalBehaviour(ModContentPack mod)
         {
             // RNG
             PatchingUtilities.PatchSystemRand("VEF.AnimalBehaviours.DamageWorker_ExtraInfecter:ApplySpecialEffectsToPart", false);
@@ -155,6 +155,23 @@ namespace Multiplayer.Compat
                 MpCompat.RegisterLambdaDelegate(type, "GetGizmos", 0);
             else
                 MpCompat.RegisterLambdaDelegate("VEF.AnimalBehaviours.Pawn_GetGizmos_Patch", "Postfix", 1);
+
+            // Read in the tick, from each player's own settings. Some do more than their name says: hovering is what a step
+            // costs, the particles are gas and filth on the map, and an animal that changes its graphic by the terrain also
+            // changes its hediffs. The one left out, flagResurrection, only changes a hediff's label;
+            // a change to it during a multiplayer game is not written to the player's file.
+            // Values are kept by package ID, so no other Mod class of the framework can be registered beside this one.
+            var settings = AccessTools.TypeByName("VEF.AnimalBehaviours.AnimalBehaviours_Settings");
+            string[] options =
+            [
+                "flagCorpseDecayingEffect", "flagDigWhenHungry", "flagAnimalParticles", "flagAsexualReproduction",
+                "flagBlinkMechanics", "flagBuildPeriodically", "flagDigPeriodically", "flagChargeBatteries",
+                "flagExplodingAnimalEggs", "flagHovering", "flagGraphicChanging", "flagEffecters", "flagRegeneration",
+                "flagUntameable",
+            ];
+            SyncedModSettings.Register(mod, AccessTools.TypeByName("VEF.AnimalBehaviours.AnimalBehaviours_Mod"),
+                options.Select(SyncedModSettings.Setting (name) => new SyncedModSettings.Setting<bool>(name,
+                    AccessTools.StaticFieldRefAccess<bool>(AccessTools.DeclaredField(settings, name)))).ToArray());
         }
 
         private static void PatchKCSG()
