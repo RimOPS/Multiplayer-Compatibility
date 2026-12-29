@@ -71,6 +71,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
                 FacingAsync),
             new("VF06", "Client queues a second drive; the vehicle makes both on both peers", QueuedDriveAsync),
             new("VF07", "Client stops the vehicle on its way; it stops short at the same cell on both peers", StopAsync),
+            new("VF44", "Client drives while one player's game takes longer to find the path; the vehicle leaves and drives at the same ticks on both peers",
+                SlowPathAsync),
             new("VF08", "Client has two colonists board together; both take the same seats on both peers", BoardTogetherAsync),
             new("VF09", "Client has one get out, then everyone; both peers have them out", DisembarkAsync),
             new("VF10", "Client loads cargo through the window, after cancelling once, then drops it in the Cargo tab; alike on both peers", LoadCargoAsync) { NeedsWindow = true },
@@ -243,6 +245,58 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var after = await PeersAsync();
         return Check(Cell(stopped) != CellFrom(before, 12, 0) && Cell(stopped) != Cell(before) && Cell(after) == Cell(stopped) && (bool)after["engine_on"]!,
             "The vehicle did not stop on its way", ("before", before), ("moving", moving), ("stopped", stopped), ("after", after));
+    }
+
+    // The path is searched on another thread, so a slower computer has it later. Each peer is the slower one for one drive.
+    private async Task<JsonNode> SlowPathAsync()
+    {
+        await LayOutAsync(Crewed());
+        var before = await PeersAsync();
+        await StartEngineAsync();
+        var first = await DriveWithSlowPathAsync(client, before, 6);
+        var second = await DriveWithSlowPathAsync(host, before, 12);
+        return Evidence(("before", before), ("client_slow", first), ("host_slow", second));
+    }
+
+    private async Task<JsonNode> DriveWithSlowPathAsync(Peer slow, JsonObject before, int dx)
+    {
+        const int longer = 30;
+        var other = slow == host ? client : host;
+        await slow.RequestAsync("slow vehicle path", "vehicle_path_slowed", new JsonObject { ["ticks"] = longer }, ct);
+        await other.RequestAsync("slow vehicle path", "vehicle_path_slowed", [], ct);
+        await UseAsync("drive", new JsonObject { ["dx"] = 6 });
+        try
+        {
+            await RunToAsync(before, dx, 0);
+            await WaitPeersAsync(new JsonObject { ["vehicle_moves"] = true }, []);
+            await PeersAsync(v => Cell(v) == CellFrom(before, dx, 0));
+        }
+        catch (CaseFailure failure)
+        {
+            var (hostMoves, clientMoves) = (await MovesAsync(host), await MovesAsync(client));
+            throw new CaseFailure($"While the {slow.Role}'s search for the path took {longer} ticks longer, the vehicle first moved on: host "
+                + $"{First(hostMoves)}, client {First(clientMoves)}. {failure.Message}. All moves: host {hostMoves.ToJsonString()}, "
+                + $"client {clientMoves.ToJsonString()}", failure.Evidence);
+        }
+
+        var search = await SlowPathOfAsync(slow);
+        return search == null || (int)search["held"]! == 0 || await SlowPathOfAsync(other) != null
+            ? throw new CaseFailure($"The search for the path was not slow on the {slow.Role} alone, so the drive shows nothing")
+            : new JsonObject { ["search"] = search.DeepClone(), ["moves"] = await MovesAsync(slow) };
+
+        static string First(JsonArray moves) => moves.Count == 0 ? "never" : (string)moves[0]!;
+    }
+
+    private async Task<JsonNode?> SlowPathOfAsync(Peer peer)
+    {
+        return (await peer.RequestAsync("state", "state", new JsonObject { ["vehicle_slow_path"] = true }, ct))["vehicle_slow_path"];
+    }
+
+    // The cells the vehicle entered on this peer in this drive, with their ticks.
+    private async Task<JsonArray> MovesAsync(Peer peer)
+    {
+        var report = await peer.RequestAsync("state", "state", new JsonObject { ["vehicle_moves"] = true }, ct);
+        return report["vehicle_moves"]!.DeepClone().AsArray();
     }
 
     private async Task<JsonNode> BoardTogetherAsync()
@@ -613,9 +667,12 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         {
             ["fuel"] = Tank, ["seated"] = new JsonObject { ["driver"] = "driver", ["passenger"] = "passenger" },
         });
+        var home = (int)(await WorldAsync())["maps"]!;
         await VehicleToWorldAsync();
         await WorldAsync(w => Caravan(w) is not null);
         await host.RequestAsync("vehicle camp", "vehicle_camped", new JsonObject { ["second"] = "VVE_Highwayman" }, ct, 180);
+        // The client reforms from the camp, so it needs it too.
+        await WorldAsync(w => (int)w["maps"]! == home + 1 && Caravan(w) is null);
         await UseWorldAsync("reform");
         var all = await WorldAsync(w => Chosen(w).Contains("vehicle"));
         if (Chosen(all).Contains("spare"))
