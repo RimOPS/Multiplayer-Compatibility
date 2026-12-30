@@ -509,11 +509,18 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// slower speed than Ultrafast when 14 ticks are too many. In <see cref="WithOrdinaryPauseAsync"/> it is the ordinary
     /// pause, at Normal unless the wait names a speed.
     /// </summary>
-    protected Task RunAndStopAsync(string until, JsonObject? with = null, string? speed = null, int timeoutSeconds = 300)
+    protected async Task RunAndStopAsync(string until, JsonObject? with = null, string? speed = null, int timeoutSeconds = 300)
     {
-        return ordinaryPause
-            ? RunUntilStoppedAsync(until, with, speed ?? "Normal", timeoutSeconds)
-            : RunUntilExactAsync(until, with, speed ?? "Ultrafast", timeoutSeconds);
+        if (ordinaryPause)
+        {
+            await RunUntilStoppedAsync(until, with, speed ?? "Normal", timeoutSeconds);
+            return;
+        }
+
+        // Multiplayer sends nothing from a game that is loading, such as the world after a button of a caravan or a new map,
+        // and both games have to send their part of the wait.
+        await WaitPair(p => p.All(v => !(bool)v["loading"]!));
+        await RunUntilExactAsync(until, with, speed ?? "Ultrafast", timeoutSeconds);
     }
 
     /// <summary>
