@@ -27,8 +27,8 @@ separate request change with their next update.
 
 A report lists the two setup cases as `<prefix>-join` and `<prefix>-compat`, such as `MT-join`, then the mod's own
 cases by the IDs their ticket gives them, from `MT01`.
-[COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what they
-found.
+[COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) is a snapshot of the last run of all suites: it ranks the patched mods by
+popularity and lists the suites and what they found. A new suite doesn't change it.
 
 | Path | What it is |
 |---|---|

@@ -367,14 +367,15 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
 
     /// <summary>
     /// Uses the controls of a mod's settings window on one peer, one in each draw, then closes it; see the use settings
-    /// action. BLOCKED when the peer draws nothing. A request that times out is given up, so the next one can start.
+    /// action; <paramref name="modClass"/> names its Mod class if it has several. BLOCKED when the peer draws nothing. A
+    /// request that times out is given up, so the next one can start.
     /// </summary>
     protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
-        int idle = 0, bool hold = false, JsonObject? state = null)
+        int idle = 0, bool hold = false, JsonObject? state = null, string? modClass = null)
     {
         var request = new JsonObject
         {
-            ["mod"] = mod, ["idle"] = idle, ["hold"] = hold,
+            ["mod"] = mod, ["class"] = modClass, ["idle"] = idle, ["hold"] = hold,
             ["steps"] = new JsonArray(steps.Select(s => (JsonNode?)new JsonObject
             {
                 ["control"] = s.Control, ["value"] = s.Value.DeepClone(),
