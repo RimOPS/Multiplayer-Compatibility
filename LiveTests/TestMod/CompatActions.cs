@@ -38,6 +38,7 @@ public static partial class Actions
         RegisterVehicles();
         RegisterGarages();
         RegisterRoads();
+        RegisterMapPreview();
         RegisterProcessors();
         RegisterBrewing();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
