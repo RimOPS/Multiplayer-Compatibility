@@ -9,6 +9,7 @@ using LudeonTK;
 using Multiplayer.Client;
 using RimWorld;
 using RimWorld.Planet;
+using UnityEngine;
 using Verse;
 
 namespace LiveTests;
@@ -22,6 +23,10 @@ public static partial class Actions
     // The longest that a preview is held for a real map to begin, and that a selected tile may go without a preview before
     // the player goes on to the next.
     private const int PreviewWaitSeconds = 30;
+
+    // The mod opens no preview for a tile that is selected in the first frames after the world shows, nor for the one that
+    // was selected already.
+    private const int FramesBeforeBrowsing = 10;
 
     private static readonly Harmony PreviewHarmony = new("rwmt.live-tests.map-preview");
 
@@ -37,6 +42,9 @@ public static partial class Actions
     // Closed while the next preview is to wait for a real map.
     private static readonly ManualResetEventSlim MapBegun = new(true);
 
+    // The same, but the preview waits before the mod marks itself as generating, and until the real map is under way.
+    private static readonly ManualResetEventSlim MapUnderWay = new(true);
+
     private static bool _watchSpeeds;
 
     private static List<PlanetTile> _tilesToBrowse;
@@ -46,15 +54,22 @@ public static partial class Actions
     private static long _selectedAt;
     private static int _browseFrom;
     private static string _browseCaravan;
+    private static bool _browseGap;
+    private static int _browseFromFrame;
+    // The tile of the preview that waits for a real map to be under way.
+    private static int? _gapTile;
 
     private static MapRun _mapRun;
 
     private sealed class PreviewRun
     {
         public int Tile;
+        public int Seed;
         public long From;
         public long? To;
         public string Error;
+        // A hash of what the player sees.
+        public int? Picture;
     }
 
     private sealed class MapRun
@@ -62,6 +77,9 @@ public static partial class Actions
         public int Tile;
         // The tile of the preview that was under way when the game began to generate the map.
         public int? DuringPreviewOf;
+        // The tile of the preview that was then about to begin.
+        public int? BeforePreviewOf;
+        public int Seed;
         // How long the mod held the game back for that preview, in milliseconds like the times.
         public long Waited;
         public long From;
@@ -79,6 +97,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakePreviewSite));
         StateGroups["map_previews"] = _ => MapPreviewState();
         StateGroups["all_maps"] = _ => AllMapsState();
+        StateGroups["map_seeds"] = _ => MapSeeds().ToDictionary(s => $"tile {s.Key}", s => s.Value);
         StopConditions["caravan near"] = request =>
         {
             var caravan = NamedWorldObject(Str(request, "caravan")) as Caravan;
@@ -95,6 +114,9 @@ public static partial class Actions
         PreviewHarmony.Patch(AccessTools.Method(PreviewGenerator + ":GeneratePreview"),
             prefix: new HarmonyMethod(typeof(Actions), nameof(PreviewStarts)),
             finalizer: new HarmonyMethod(typeof(Actions), nameof(PreviewEnds)));
+        // Before any patch of the mod's or of compat's.
+        PreviewHarmony.Patch(AccessTools.Method(PreviewGenerator + ":GeneratePreview"),
+            prefix: new HarmonyMethod(typeof(Actions), nameof(HoldPreviewInGap)) { priority = Priority.First + 100 });
         PreviewHarmony.Patch(AccessTools.Method(PreviewGenerator + ":GenerateContentsIntoPreview"),
             prefix: new HarmonyMethod(typeof(Actions), nameof(HoldPreview)));
         var generateMap = AccessTools.Method(typeof(MapGenerator), nameof(MapGenerator.GenerateMap));
@@ -104,6 +126,8 @@ public static partial class Actions
             finalizer: new HarmonyMethod(typeof(Actions), nameof(MapEnds)));
         PreviewHarmony.Patch(generateMap,
             prefix: new HarmonyMethod(typeof(Actions), nameof(MapWaited)) { priority = Priority.Last });
+        PreviewHarmony.Patch(AccessTools.Method(typeof(MapGenerator), nameof(MapGenerator.GenerateContentsIntoMap)),
+            prefix: new HarmonyMethod(typeof(Actions), nameof(ContentsStart)));
         PreviewHarmony.Patch(AccessTools.Method(typeof(Root_Play), nameof(Root_Play.Update)),
             postfix: new HarmonyMethod(typeof(Actions), nameof(BrowseOn)));
     }
@@ -111,8 +135,12 @@ public static partial class Actions
     // On the mod's thread.
     private static void PreviewStarts(object __0, out PreviewRun __state)
     {
-        var tile = (PlanetTile)AccessTools.Property(__0.GetType(), "MapTile").GetValue(__0);
-        __state = new PreviewRun { Tile = tile.tileId, From = PreviewClock.ElapsedMilliseconds };
+        __state = new PreviewRun
+        {
+            Tile = TileOf(__0).tileId,
+            Seed = (int)AccessTools.Property(__0.GetType(), "Seed").GetValue(__0),
+            From = PreviewClock.ElapsedMilliseconds,
+        };
         lock (Previews)
         {
             Previews.Add(__state);
@@ -120,12 +148,60 @@ public static partial class Actions
     }
 
     // On the mod's thread.
-    private static void PreviewEnds(PreviewRun __state, Exception __exception)
+    private static void PreviewEnds(object __1, PreviewRun __state, Exception __exception)
     {
+        var picture = __exception == null ? PictureOf(__1) : (int?)null;
         lock (Previews)
         {
+            __state.Picture = picture;
             __state.Error = __exception?.ToString();
             __state.To = PreviewClock.ElapsedMilliseconds;
+        }
+    }
+
+    private static PlanetTile TileOf(object request)
+    {
+        return (PlanetTile)AccessTools.Property(request.GetType(), "MapTile").GetValue(request);
+    }
+
+    private static int PictureOf(object result)
+    {
+        var size = (IntVec2)AccessTools.Property(result.GetType(), "MapSize").GetValue(result);
+        var width = ((IntVec2)AccessTools.Property(result.GetType(), "TextureSize").GetValue(result)).x;
+        var pixels = (Color[])AccessTools.Field(result.GetType(), "Pixels").GetValue(result);
+        var hash = 0;
+        for (var z = 0; z < size.z; z++)
+        {
+            for (var x = 0; x < size.x; x++)
+            {
+                // Not the color's own hash, which differs from one process to the next.
+                var color = pixels[(z * width) + x];
+                hash = Gen.HashCombineInt(hash, BitConverter.SingleToInt32Bits(color.r));
+                hash = Gen.HashCombineInt(hash, BitConverter.SingleToInt32Bits(color.g));
+                hash = Gen.HashCombineInt(hash, BitConverter.SingleToInt32Bits(color.b));
+            }
+        }
+
+        return hash;
+    }
+
+    // On the mod's thread, which has taken the request but not begun with it. The mod's own guard does not see it then.
+    private static void HoldPreviewInGap(object __0)
+    {
+        if (MapUnderWay.IsSet)
+        {
+            return;
+        }
+
+        lock (Previews)
+        {
+            _gapTile = TileOf(__0).tileId;
+        }
+
+        MapUnderWay.Wait(PreviewWaitSeconds * 1000);
+        lock (Previews)
+        {
+            _gapTile = null;
         }
     }
 
@@ -145,6 +221,7 @@ public static partial class Actions
                 Tile = parent?.Tile.tileId ?? -1,
                 From = PreviewClock.ElapsedMilliseconds,
                 DuringPreviewOf = Previews.LastOrDefault(p => p.To == null)?.Tile,
+                BeforePreviewOf = _gapTile,
             };
         }
 
@@ -155,6 +232,16 @@ public static partial class Actions
     private static void MapWaited()
     {
         _mapRun.Waited = PreviewClock.ElapsedMilliseconds - _mapRun.From;
+        MapUnderWay.Set();
+    }
+
+    // A preview generates its contents with this too.
+    private static void ContentsStart(int seed)
+    {
+        if (UnityData.IsInMainThread && (_mapRun is { To: null }))
+        {
+            _mapRun.Seed = seed;
+        }
     }
 
     private static void MapEnds(Exception __exception)
@@ -167,8 +254,9 @@ public static partial class Actions
     /// Selects "count" world tiles around the colony on this peer, one after another, as a player's clicks on the world map
     /// do. The next one is selected once the mod has generated the preview of the last, or after 30 seconds without
     /// one. With "caravan" the first is selected when that named caravan is "ticks" ticks or fewer from its goal, and its
-    /// preview is not finished before a real map begins to generate. The player must look at the world. The state
-    /// group "map_previews" reports the tiles done. For example
+    /// preview is not finished before a real map begins to generate; with "gap" too, it does not even begin before the real
+    /// map is under way. With "landform" it selects only the nearest free tile with that tile mutator. The player must look at
+    /// the world. The state group "map_previews" reports the tiles done. For example
     /// {"count": 10, "caravan": "travellers", "ticks": 60}.
     /// </summary>
     [DebugAction(Category, "Live: browse tiles", allowedGameStates = AllowedGameStates.Playing)]
@@ -181,9 +269,14 @@ public static partial class Actions
         Require((caravan == null) || (NamedWorldObject(caravan) is Caravan), $"{caravan} is not a caravan");
         _browseCaravan = caravan;
         _browseFrom = Int(request, "ticks", 0);
+        _browseGap = Flag(request, "gap");
         _browsed = [];
         _browsedTile = PlanetTile.Invalid;
-        _tilesToBrowse = TilesToPreview(Int(request, "count", 1));
+        _tilesToBrowse = Str(request, "landform") is { } landform
+            ? [NearestTileWith(landform)]
+            : TilesToPreview(Int(request, "count", 1));
+        Find.WorldSelector.ClearSelection();
+        _browseFromFrame = Time.frameCount + FramesBeforeBrowsing;
         Emit("browsing", new { tiles = _tilesToBrowse.Select(t => t.tileId).ToArray() });
     }
 
@@ -216,7 +309,7 @@ public static partial class Actions
             SpeedsSeen.Add($"map {Find.Maps.First().AsyncTime().DesiredTimeSpeed}, game {Find.TickManager.CurTimeSpeed}");
         }
 
-        if (_tilesToBrowse == null)
+        if ((_tilesToBrowse == null) || (Time.frameCount < _browseFromFrame))
         {
             return;
         }
@@ -229,7 +322,7 @@ public static partial class Actions
             }
 
             _browseCaravan = null;
-            MapBegun.Reset();
+            (_browseGap ? MapUnderWay : MapBegun).Reset();
         }
 
         if (_browsedTile.Valid && !TileDone())
@@ -276,6 +369,7 @@ public static partial class Actions
         {
             tile = _browsedTile.tileId,
             previewed = preview != null,
+            seed = preview?.Seed,
             ms = preview?.To - preview?.From,
             error = preview?.Error,
         });
@@ -290,6 +384,73 @@ public static partial class Actions
         return pather.Moving && (pather.nextTile == pather.Destination)
             ? (int)(pather.nextTileCostLeft / Math.Max(1f, pather.nextTileCostTotal / 30000f))
             : int.MaxValue;
+    }
+
+    /// <summary>
+    /// Presses a button of the mod's toolbar over the world map, by its class name, as a click does: "ButtonRerollMap" or
+    /// "ButtonRerollMapUndo". "window" says whether this player's settings have a reroll open the window with previews to
+    /// choose from, rather than take the next seed at once.
+    /// </summary>
+    [DebugAction(Category, "Live: map toolbar", allowedGameStates = AllowedGameStates.Playing)]
+    public static void PressMapToolbar()
+    {
+        RequireInterface("Press from the interface, like a player");
+        var request = Request();
+        var settings = AccessTools.Field("MapPreview.MapPreviewMod:Settings").GetValue(null);
+        var opensWindow = AccessTools.Field(settings.GetType(), "EnableSeedRerollWindow").GetValue(settings);
+        AccessTools.Field(opensWindow.GetType(), "Value").SetValue(opensWindow, Flag(request, "window"));
+
+        var toolbar = AccessTools.TypeByName("MapPreview.MapPreviewToolbar");
+        Require(Find.WindowStack.Windows.Any(w => w.GetType() == toolbar), "The toolbar is not open");
+        var name = Str(request, "button");
+        var button = ((IEnumerable<object>)AccessTools.Field(toolbar, "RegisteredButtons").GetValue(null))
+            .FirstOrDefault(b => b.GetType().Name == name);
+        Require(button != null, $"The toolbar has no {name}");
+        foreach (var condition in new[] { "IsVisible", "IsInteractable" })
+        {
+            Require((bool)AccessTools.Property(button.GetType(), condition).GetValue(button), $"{name}: {condition} is false");
+        }
+
+        AccessTools.Method(button.GetType(), "OnAction").Invoke(button, null);
+        Emit("map_toolbar_pressed", new { button = name });
+    }
+
+    /// <summary>
+    /// Closes the mod's reroll window: with "choose" by the confirm button of the preview at that index, otherwise by its
+    /// close button.
+    /// </summary>
+    [DebugAction(Category, "Live: close reroll window", allowedGameStates = AllowedGameStates.Playing)]
+    public static void CloseRerollWindow()
+    {
+        RequireInterface("Choose from the interface, like a player");
+        var window = RerollWindow();
+        Require(window != null, "The reroll window is not open");
+        var index = Int(Request(), "choose", -1);
+        if (index >= 0)
+        {
+            var element = RerollElements(window)[index];
+            AccessTools.Field(window.GetType(), "_actSeed").SetValue(window, AccessTools.Field(element.GetType(), "Seed").GetValue(element));
+        }
+
+        window.Close();
+        Emit("reroll_window_closed", new { index });
+    }
+
+    private static Window RerollWindow()
+    {
+        return Find.WindowStack.Windows.FirstOrDefault(w => w.GetType().FullName == "MapPreview.MapSeedRerollWindow");
+    }
+
+    private static List<object> RerollElements(Window window)
+    {
+        return ((IEnumerable<object>)AccessTools.Field(window.GetType(), "_elements").GetValue(window)).ToList();
+    }
+
+    // The seeds that differ from the world's own, by tile.
+    private static Dictionary<int, int> MapSeeds()
+    {
+        var seeds = Find.World.components.Single(c => c.GetType().FullName == "MapPreview.SeedRerollData");
+        return (Dictionary<int, int>)AccessTools.Field(seeds.GetType(), "_mapSeeds").GetValue(seeds);
     }
 
     /// <summary>
@@ -332,17 +493,31 @@ public static partial class Actions
             {
                 browsing = _tilesToBrowse != null,
                 browsed = _browsed?.ToArray(),
-                previews = Previews.Select(p => new { tile = p.Tile, from = p.From, to = p.To, error = p.Error }).ToArray(),
+                previews = Previews.Select(p => new
+                {
+                    tile = p.Tile,
+                    seed = p.Seed,
+                    from = p.From,
+                    to = p.To,
+                    error = p.Error,
+                    picture = p.Picture,
+                }).ToArray(),
                 maps = GeneratedMaps.Select(m => new
                 {
                     tile = m.Tile,
+                    seed = m.Seed,
                     during_preview_of = m.DuringPreviewOf,
+                    before_preview_of = m.BeforePreviewOf,
                     waited = m.Waited,
                     from = m.From,
                     to = m.To,
                     error = m.Error,
                 }).ToArray(),
                 speeds = SpeedsSeen.OrderBy(s => s).ToArray(),
+                // The seeds in this player's reroll window, or null without one.
+                window = RerollWindow() is { } window
+                    ? RerollElements(window).Select(e => (int)AccessTools.Field(e.GetType(), "Seed").GetValue(e)).ToArray()
+                    : null,
             };
         }
     }
