@@ -49,6 +49,7 @@ public static partial class Actions
 
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AnimalLayout));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(KillTestAnimal));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(SellTestAnimal));
         StateGroups["release"] = _ => ReleaseState();
         StateGroups["animals"] = _ => AnimalsState();
         StateGroups["behaviour"] = _ => BehaviourState();
@@ -62,7 +63,7 @@ public static partial class Actions
 
     /// <summary>
     /// Puts "animal", a new tame and rested one of the pawn kind "kind", on bare ground near the first map's centre on every
-    /// peer, restricted to the home area and with "food" percent of its food. All other animals and raw fish are removed.
+    /// peer, restricted to the home area and with "food" percent of its food. All other animals, visitors and raw fish are removed.
     /// Without a kind it only removes them. With a "behaviour" of <see cref="Behaviours"/> it has that and the training to
     /// stop it, which needs Odyssey, and a corpse lies nearby if it is about corpses.
     /// </summary>
@@ -82,7 +83,7 @@ public static partial class Actions
     {
         RequireSynchronized("Laying out a case must be synchronized");
         var map = Find.Maps.First();
-        foreach (var old in map.mapPawns.AllPawnsSpawned.Where(p => p.IsAnimal).ToList())
+        foreach (var old in map.mapPawns.AllPawnsSpawned.Where(p => p.IsAnimal || p.Faction != Faction.OfPlayer).ToList())
         {
             old.Destroy();
         }
@@ -160,6 +161,21 @@ public static partial class Actions
         Emit("animal_killed", new { });
     }
 
+    /// <summary>Sells "animal" to the trader on the first map, on every peer, as a trade does. The animal then follows the caravan.</summary>
+    [DebugAction(Category, "Live: sell animal", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void SellTestAnimalRequest() => SellTestAnimal();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void SellTestAnimal()
+    {
+        RequireSynchronized("Selling must be synchronized");
+        var map = Find.Maps.First();
+        var trader = map.mapPawns.AllPawnsSpawned.FirstOrDefault(p => p.TraderKind != null && p.Faction != Faction.OfPlayer);
+        Require(trader != null, "There is no trader on the map");
+        trader.trader.GiveSoldThingToTrader(NamedThing(TestAnimal), 1, map.mapPawns.FreeColonistsSpawned.First());
+        Emit("animal_sold", new { to = trader.Faction.Name });
+    }
+
     /// <summary>Vanilla Expanded Framework's options for animal behaviours, as this peer's game has them now.</summary>
     [DebugAction(Category, "Live: animal options", allowedGameStates = AllowedGameStates.Playing)]
     public static void AnimalOptions()
@@ -181,6 +197,7 @@ public static partial class Actions
             animal = animal == null ? null : new
             {
                 kind = animal.kindDef.defName, tame = animal.Faction == Faction.OfPlayer, cell = animal.Position.ToString(),
+                trader = animal.Faction is { IsPlayer: false } other ? other.Name : null,
                 area = animal.playerSettings?.AreaRestrictionInPawnCurrentMap?.Label,
                 job = animal.CurJobDef?.defName, to = animal.CurJob?.targetA.Cell.ToString(),
             },

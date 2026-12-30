@@ -75,6 +75,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
             new("VAEE09", "A hungry rockhopper penguin digs up fish; the same fish in both games", PenguinAsync),
             new("VAEE10", "Rare animals pass by; the same ones in both games", PassingAsync),
             new("VAEE11", "The animal is walking away when the client confirms too; it leaves once in both games", () => AttributedAsync(WalkingAsync)),
+            new("VAEE18", "The colony has sold the animal when the client confirms; the trader keeps it in both games", () => AttributedAsync(SoldAsync)),
             new("VAEE12", "Client switches all of the framework's animal options off and on during the game; both games' penguin obeys", OptionsAsync) { NeedsWindow = true },
             // Best effort: written from the framework's code for a game with Odyssey, and never run with it, as we have no
             // computer with that DLC. The first run with it may need corrections here.
@@ -160,7 +161,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
         return Check(JsonNode.DeepEquals(left, after), "The second confirmation changed something", ("left", left), ("after", after));
     }
 
-    // The second confirmation sends it to another exit.
+    // The second confirmation changes nothing, as the animal is no longer the colony's.
     private async Task<JsonNode> WalkingAsync()
     {
         var before = await LayOutAsync(Thylacine);
@@ -172,6 +173,11 @@ internal sealed class VaeEndangeredSuite : CompatSuite
         await PickInDialog(client, Confirm);
         await RunAsync(60);
         var again = await ReleasedAsync();
+        if ((string?)again["animal"]!["to"] != (string?)walking["animal"]!["to"])
+        {
+            throw new CaseFailure("The second confirmation sent the animal to another exit", Evidence(("walking", walking), ("again", again)));
+        }
+
         return Evidence(("walking", walking), ("again", again), ("after", await GoneAsync(before)));
     }
 
@@ -185,6 +191,27 @@ internal sealed class VaeEndangeredSuite : CompatSuite
         await RunAsync(120);
         var after = await StateAsync("release");
         return Check(JsonNode.DeepEquals(dead, after), "The confirmation changed something", ("dead", dead), ("after", after));
+    }
+
+    // The trader is still on the map, so the animal is too.
+    private async Task<JsonNode> SoldAsync()
+    {
+        await LayOutAsync(Thylacine);
+        await AskAsync(client);
+        var fired = await FireIncident(host, "TraderCaravanArrival");
+        if ((bool?)fired["fired"] != true)
+        {
+            throw new CaseFailure("No trader came: " + fired.ToJsonString());
+        }
+
+        await host.RequestAsync("sell animal", "animal_sold", [], ct);
+        var sold = await StateAsync("release", r => r["animal"]?["trader"] != null);
+        await PickInDialog(client, Confirm);
+        await RunAsync(120);
+        var after = await StateAsync("release");
+        var animal = after["animal"];
+        return Check(animal != null && (string?)animal["trader"] == (string?)sold["animal"]!["trader"] && (string?)animal["job"] != "AEXP_GotoTheWild"
+            && Changes(sold, after).All(c => c.Change == 0), "The confirmation took the animal from the trader", ("sold", sold), ("after", after));
     }
 
     // The option decides who sees the button, and is each player's own.
