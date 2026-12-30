@@ -60,7 +60,7 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 20 | [Dubs Bad Hygiene](https://steamcommunity.com/sharedfiles/filedetails/?id=836308268) | 670,428 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Bad-Hygiene) | `BadHygiene.cs` | dubs-bad-hygiene | — |
 | 21 | [Vanilla Traits Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2296404655) | 661,939 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaTraitsExpanded) | `VanillaTraitsExpanded.cs` | vanilla-traits-expanded, vanilla-traits-expanded-colonies | Suite RIMW-156 |
 | 22 | [Dubs Mint Minimap](https://steamcommunity.com/sharedfiles/filedetails/?id=1662119905) | 658,037 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Minimap) | `DubsMintMinimap.cs` | dubs-mint-minimap | Suite RIMW-157 |
-| 23 | [Vanilla Vehicles Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3014906877) | 627,541 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaVehiclesExpanded) | `VanillaVehiclesExpanded.cs` | — | Suite RIMW-158 |
+| 23 | [Vanilla Vehicles Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3014906877) | 627,541 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaVehiclesExpanded) | `VanillaVehiclesExpanded.cs` | vanilla-vehicles-expanded | Suite RIMW-158 |
 | 24 | [Vanilla Outposts Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2688941031) | 611,696 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaOutpostsExpanded) | `VanillaOutpostsExpanded.cs` | — | Suite RIMW-159 |
 | 25 | [Vanilla Ideology Expanded - Memes and Structures](https://steamcommunity.com/sharedfiles/filedetails/?id=2636329500) | 608,026 | yes | Ideology | [GitHub](https://github.com/Vanilla-Expanded/VanillaIdeologyExpanded-Memes) | `VanillaIdeologyMemes.cs` | — | Suite RIMW-160 |
 | 26 | [Vanilla Brewing Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2186560858) | 606,196 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaBrewingExpanded) | `VanillaBrewingExpanded.cs` | vanilla-brewing-expanded | Suite RIMW-161 |
@@ -138,8 +138,13 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
   mod: fuel, crew, driving, cargo, the turret, paint, roads, vehicle caravans, three of the settings, what the world costs
   vehicles on a new day, and flying, also to trade, visit, attack and land at a site, and while the players view
   different maps. The mod's release build has fishing switched off, so the fishing cases switch it on themselves.
-  Garage doors are RIMW-158, the settings of single vehicles RIMW-253. Upgrades have no case, as no vehicle of either
+  Garage doors are in `vanilla-vehicles-expanded`, the settings of single vehicles RIMW-253. Upgrades have no case, as no vehicle of either
   mod has any.
+- `vanilla-vehicles-expanded` (RIMW-158) covers the garage doors, also during a rejoin, the flamethrower that is loaded
+  from the tank, and the refuelling pump. No 1.7 vehicle has the mod's fridge or smoke launcher and none of its wrecks can
+  be restored, so the test mod adds these to defs of its own choice. The handbrake setting is shared, but has no effect on
+  1.7, as Vehicle Framework takes the mod's handbrake away from every vehicle; VVE05 fails when that changes. The Ideology precepts about
+  driving and the rocket launcher's smoke have no case.
 - `vanilla-traits-expanded` (RIMW-156) covers the traits that react to orders, enemies and the colony's animals, and
   unticking traits in the settings during a game. `vanilla-traits-expanded-colonies` has the cowards in a game with several
   colonies. The traits that act by themselves, without a player's order, have no case.
@@ -174,10 +179,6 @@ changes when the corresponding sync was removed.
 - **QualityBuilder** — QB10 reproduced a client-only map minimum quality on new blueprints (RIMW-91).
   QB09 passed. QB11 was blocked because the builder kept the reservation and no kick occurred.
   RIMW-72 separately tracks a suspected real-time cache divergence.
-- **Roads of the Rim** — compat has no patch for it yet, and its suite `roads-of-the-rim` (RIMW-21) tests the mod without one.
-  Adding a construction site (RR01), planning a road (RR02), and stopping work or removing a site (RR03) change only the
-  game of the player who does it. RIMW-261 tracks the patch. Asking an ally for help (RR04) passes, because Multiplayer
-  itself syncs the choices in the comms dialog.
 - **Replace Stuff** — RIMW-105 tracks the upstream fog report. RIMW-106 watches for new uses of unsaved delayed work.
   RIMW-141 tracks a test fixture change.
 
@@ -199,6 +200,7 @@ including the Smarter Construction cache fix (`ebee5cc`) and the Performance Opt
 | vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 | misc-training | Repair changed the shooting range and its home-area cell on one peer. Auto-rearm also changed locally. The current cases are MT01 and MT02. | RIMW-41 (`7cfcf7c`) |
 | replace-stuff | The replace designator lost the chosen material. Fog checks depended on the viewed map and local toggle. Bridge cancellation read the local selection. A join could lose shelf storage settings. | RIMW-94 through RIMW-98 (`c6c74c8`) |
+| roads-of-the-rim | Compat had no patch for the mod. A construction site, its planned road, stopping work and removing a site changed only the game of the player who clicked (RR01 to RR03). Asking an ally for help (RR04) was equal already, because Multiplayer syncs the choices in the comms dialog. A player who joined during such a call broke it, though: Multiplayer did not save the mod's choices. RR05 to RR11 cover the planning, the mod's settings and a day of work | RIMW-261 |
 
 ## Adding a suite
 

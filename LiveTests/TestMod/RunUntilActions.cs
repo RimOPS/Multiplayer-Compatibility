@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using HarmonyLib;
 using LudeonTK;
+using Multiplayer.Client;
 using RimWorld;
 using Verse;
 
@@ -23,6 +24,7 @@ public static partial class Actions
     private static string stopReason;
     private static string stopRequestId;
     private static int stopLimit;
+    private static Func<int> stopClock;
 
     private static void RegisterRunUntil()
     {
@@ -30,20 +32,44 @@ public static partial class Actions
             postfix: new HarmonyMethod(typeof(Actions), nameof(StopOnceReached)));
         StopConditions["ticks"] = request =>
         {
-            var end = Find.TickManager.TicksGame + Int(request, "count", 0);
-            return () => Find.TickManager.TicksGame >= end;
+            var clock = ClockOf(request);
+            var end = clock() + Int(request, "count", 0);
+            return () => clock() >= end;
         };
         StopConditions["gone"] = request =>
         {
             var name = Str(request, "thing");
             return () => NamedThing(name) is not { Spawned: true };
         };
+        StopConditions["powered"] = request =>
+        {
+            var power = NamedThing(Str(request, "thing")).TryGetComp<CompPowerTrader>();
+            Require(power != null, "The thing uses no power");
+            return () => power.PowerOn;
+        };
+    }
+
+    // The game's own clock, or with "clock": "map" that of the first map. They part when the game holds a map at normal
+    // speed, as it does in a fight, while the other clock goes on fast.
+    private static Func<int> ClockOf(JsonElement request)
+    {
+        switch (Str(request, "clock"))
+        {
+            case null:
+                return () => Find.TickManager.TicksGame;
+            case "map":
+                var time = Find.Maps[0].AsyncTime();
+                return () => time.mapTicks;
+            case var other:
+                throw new InvalidOperationException($"\"clock\" is \"map\" or left out, not {other}");
+        }
     }
 
     /// <summary>
     /// Runs the game at "speed" (Normal without one), pauses it as soon as "until" holds, one of
     /// <see cref="StopConditions"/> with its own arguments, and then reports "run_stopped". With "within" it also pauses
-    /// after that many ticks, and reports "late". "nothing" pauses at once and forgets what an earlier request waited for.
+    /// after that many ticks, and reports "late". With "clock": "map" the ticks are those of the first map. "nothing"
+    /// pauses at once and forgets what an earlier request waited for.
     /// </summary>
     [DebugAction(Category, "Live: run until", allowedGameStates = AllowedGameStates.Playing)]
     public static void RunUntil()
@@ -62,7 +88,8 @@ public static partial class Actions
         Require(System.Enum.TryParse(Str(request, "speed") ?? nameof(TimeSpeed.Normal), out TimeSpeed speed) && speed != TimeSpeed.Paused,
             "\"speed\" is Normal, Fast, Superfast or Ultrafast");
         stopWhen = StopConditions[stopReason](request.Clone());
-        stopLimit = Int(request, "within", 0) is > 0 and var within ? Find.TickManager.TicksGame + within : int.MaxValue;
+        stopLimit = Int(request, "within", 0) is > 0 and var within ? ClockOf(request)() + within : int.MaxValue;
+        stopClock = ClockOf(request);
         SetSpeed(speed);
     }
 
@@ -79,7 +106,7 @@ public static partial class Actions
         {
             StopNow();
         }
-        else if (Find.TickManager.TicksGame >= stopLimit)
+        else if (stopClock() >= stopLimit)
         {
             StopNow(late: true);
         }
