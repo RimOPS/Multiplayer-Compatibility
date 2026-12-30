@@ -65,7 +65,8 @@ internal sealed class VfeSettlersSuite : CompatSuite
             new("VFESET07", "Client closes a letter they were reading when the thugs called; that answers nothing for the colony", LetterAsync),
             new("VFESET08", "Client turns in a living criminal; both games pay the bounty and the criminal is gone", () => TurnInAsync(dead: false)),
             new("VFESET09", "Client turns in a criminal's corpse; both games pay half of that and the corpse is gone", () => TurnInAsync(dead: true)),
-            new("VFESET10", "Both players turn the criminal in at the same time; the bounty is paid once", () => AttributedAsync(BothTurnInAsync)),
+            new("VFESET10", "Both players turn the criminal in at the same time; the bounty is paid once", () => AttributedAsync(() => BothTurnInAsync(dead: false))),
+            new("VFESET15", "Both players turn the criminal's corpse in at the same time; the bounty is paid once", () => AttributedAsync(() => BothTurnInAsync(dead: true))),
             new("VFESET11", "Colonists play five finger fillet; the same ones cut themselves in both games", FilletAsync),
             new("VFESET12", "Client sends a caravan into a wanted criminal's hideout; both games have the same people there", HideoutAsync),
             new("VFESET13", "Client sets the bounties' range in the mod's settings; the next bounty is within it in both games", RewardSettingAsync) { NeedsWindow = true },
@@ -165,11 +166,11 @@ internal sealed class VfeSettlersSuite : CompatSuite
         return await TurnedInAsync(before, dead ? DeadPay : AlivePay);
     }
 
-    private async Task<JsonNode> BothTurnInAsync()
+    private async Task<JsonNode> BothTurnInAsync(bool dead)
     {
-        var before = await LayOutWantedAsync(new JsonObject { ["reward"] = Reward }, t => (bool)t["criminal_with_caravan"]!);
+        var before = await LayOutWantedAsync(new JsonObject { ["reward"] = Reward, ["dead"] = dead }, t => (bool)t["criminal_with_caravan"]!);
         var waited = await AtOnceAsync(PressTurnInAsync);
-        return Evidence(("waited", waited), ("turned_in", await TurnedInAsync(before, AlivePay)));
+        return Evidence(("waited", waited), ("turned_in", await TurnedInAsync(before, dead ? DeadPay : AlivePay)));
     }
 
     // The two games draw other random numbers from Unity, as two computers do; the mod asks Unity for the risk.
