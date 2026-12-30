@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace LiveTests.Runner;
 
+// TODO RIMW-297: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Build From Inventory: colonists deliver construction materials from their own and other colonists' inventories.
 /// On 1.7 vanilla's GenConstruct.CanGetResources_NewTemp turns such a delivery down before the mod's patch runs; compat
@@ -107,6 +109,7 @@ internal sealed class BuildFromInventorySuite : CompatSuite
     {
         await WaitInspect(condition, allowRunning: true);
         var deadline = DateTime.UtcNow.AddSeconds(15);
+        var looks = new Looks();
         while (true)
         {
             var pair = new[]
@@ -126,7 +129,7 @@ internal sealed class BuildFromInventorySuite : CompatSuite
                 throw new CaseFailure("Peers differ: " + string.Join("; ", differences.Take(10)));
             }
 
-            await Task.Delay(500, ct);
+            await looks.NextAsync(ct);
         }
     }
 

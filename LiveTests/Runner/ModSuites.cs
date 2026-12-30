@@ -39,6 +39,8 @@ internal sealed class CommonSenseSuite(Peer hostPeer, Peer clientPeer, Cancellat
     ];
 }
 
+// TODO RIMW-312: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>Smarter Construction: its random construction order and caches, while colonists build.</summary>
 internal sealed class SmarterConstructionSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
@@ -104,6 +106,8 @@ internal sealed class DubsBadHygieneSuite(Peer hostPeer, Peer clientPeer, Cancel
     ];
 }
 
+// TODO RIMW-308: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>RPG Style Inventory: dropping worn apparel from its gear tab.</summary>
 internal sealed class RpgStyleInventorySuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
@@ -130,46 +134,8 @@ internal sealed class RpgStyleInventorySuite(Peer hostPeer, Peer clientPeer, Can
     ];
 }
 
-/// <summary>Allow Tool: its allow-all designator, whose work compat syncs as one call.</summary>
-internal sealed class AllowToolSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
-{
-    public static readonly SuiteDefinition Definition = MultiplayerSuite.Define("allow-tool", "Allow Tool allow-all designator",
-        [HugsLib, new("unlimitedhugs.allowtool", "Allow Tool", "1.7 port: https://github.com/UnlimitedHugs/RimworldAllowTool/pull/66"), Compat],
-        (h, c, t) => new AllowToolSuite(h, c, t));
-
-    protected override string Prefix => "AT";
-    protected override string[] CompatFor => ["unlimitedhugs.allowtool"];
-
-    // Saved only while forbidden.
-    private static bool Forbidden(XElement saved) => Value(saved, "forbidden") == "True";
-
-    protected override IEnumerable<ModCase> ModCases() =>
-    [
-        new("AT01", "Forbidden steel and wood", () => SpawnForbidden(("steel", "Steel"), ("wood", "WoodLog"))),
-        new("AT02", "Client allows everything on the map", async () =>
-        {
-            await Invoke(client, "AllowTool.Designator_AllowAll", "AllowAllTheThings", newInstance: true);
-            return Arr(await WaitThings(t => !Forbidden(t["steel"]) && !Forbidden(t["wood"])));
-        }),
-        new("AT03", "A colonist who can fight and a downed hare", async () =>
-            new JsonArray(await Name("hunter", "fighter"), await SpawnPawn("hare", "Hare", downed: true))),
-        // The option's delegate is synced through compat's worker for its closure, the code its 1.7 fix changed.
-        // Without it Multiplayer syncs the ordered job instead, which loses the job's melee verb: the hare still dies
-        // by another attack, so only the warning about the unresolved verb tells the two apart.
-        new("AT04", "Client orders the hare finished off from the right-click menu", async () =>
-        {
-            await Invoke(client, "AllowTool.WorkGiver_FinishOff", "InjectThingFloatOptionIfNeeded",
-                args: ["hare", "hunter"], chooseOption: true);
-            var running = await RunUntil(i => !Spawned(i, "hare"));
-            var paused = await WaitInspect(i => !Spawned(i, "hare"));
-            foreach (var peer in Peers)
-                if (peer.LogContains("Could not resolve reference to object with loadID Verb"))
-                    throw new CaseFailure($"The finish-off job reached {peer.Role} without its melee verb: it went through Multiplayer's job sync, not compat's");
-            return new JsonObject { ["running"] = Arr(running), ["paused"] = Arr(paused) };
-        }),
-    ];
-}
-
+// TODO RIMW-306: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// QualityBuilder: the toggle and right-click quality menu of its gizmo on a construction frame, which compat syncs,
 /// and its two designators, which Multiplayer syncs. The 1.7 build is pkp24's continuation, under the original
@@ -493,6 +459,8 @@ internal sealed class QualityBuilderSuite : CompatSuite
     }
 }
 
+// TODO RIMW-298: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Common Sense with RPG Style Inventory: the unload and cancel-unload options Common Sense adds to the RPG gear tab's
 /// item menu, which compat syncs only when both mods are loaded.
@@ -576,6 +544,7 @@ internal sealed class CommonSenseRpgInventorySuite : CompatSuite
                     ["def"] = "Steel",
                     ["count"] = 150,
                 }, ct);
+                await BothHaveAsync();
                 return new JsonObject
                 {
                     ["given"] = given.DeepClone(),
@@ -602,6 +571,8 @@ internal sealed class CommonSenseRpgInventorySuite : CompatSuite
     }
 }
 
+// TODO RIMW-310: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Simple Sidearms: dropping a weapon through its weapon assignment, which its gizmo calls and compat syncs. Its
 /// Workshop build lists RimWorld up to 1.6, and players run it on 1.7.

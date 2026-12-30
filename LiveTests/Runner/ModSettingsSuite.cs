@@ -46,8 +46,8 @@ internal sealed class ModSettingsSuite : CompatSuite
     private const string ChemfuelKey = "refiningSkillLearnFactor";
     private const string ChemfuelFactor = "0.2";
 
-    // Wall-clock seconds a case lets a worker reach its job at normal speed.
-    private const int WorkSeconds = 180;
+    // Ticks a case lets a worker reach its job: three minutes at normal speed.
+    private const int WorkTicks = 10800;
 
     // Common Sense's separate meals only turns a stack RimWorld allows into one it refuses. It refuses human meat,
     // which vanilla's HumanMeat merge tag already keeps apart, and ingredients whose meat has a negative "ate as
@@ -166,22 +166,22 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => AtJoinAsync(XmlExtensions, ChemfuelFactorAsync)),
             new("SET02b", "Client raises Realistic Rooms' somewhat-spacious threshold mid-game; the 5x5 bedroom is only "
                 + "average-sized on both peers",
-                () => MidGameAsync(RoomStageMidGameAsync)),
+                () => MidGameAsync(RoomStageMidGameAsync)) { NeedsWindow = true },
             new("SET02c", "Client rejoins after the change to Realistic Rooms; the 5x5 bedroom is still average-sized on "
                 + "both peers",
-                () => MidGameAsync(RoomStageAfterRejoinAsync)),
+                () => MidGameAsync(RoomStageAfterRejoinAsync)) { NeedsWindow = true },
             new("SET02d", "Client turns off Realistic Rooms' filth tweak after only it has looked at a dirty bedroom; the "
                 + "room and the pawn in it get the uglier dirt on both peers, and the room still after a rejoin",
-                () => MidGameAsync(FilthTweakAsync)),
+                () => MidGameAsync(FilthTweakAsync)) { NeedsWindow = true },
             new("SET02e", "Two colonies with and without the filth tweak: a room has the beauty of its map's colony and a "
                 + "pawn sees that of their own, whoever looks first",
                 () => MidGameAsync(FilthColoniesAsync)),
             new("SET03b", "Client sets Stonecutting Extended's skill to Artistic mid-game; on both peers a pawn who cuts "
                 + "blocks learns Artistic",
-                () => MidGameAsync(StonecuttingMidGameAsync)),
+                () => MidGameAsync(StonecuttingMidGameAsync)) { NeedsWindow = true },
             new("SET03c", "Client rejoins after the change to Stonecutting Extended; a pawn who cuts blocks still learns "
                 + "Artistic on both peers",
-                () => MidGameAsync(StonecuttingAfterRejoinAsync)),
+                () => MidGameAsync(StonecuttingAfterRejoinAsync)) { NeedsWindow = true },
             new("SET03d", "Two colonies each keep their own stonecutting work and skill as the game switches between them, "
                 + "and a skill the mod does not have is refused",
                 () => MidGameAsync(StonecuttingColoniesAsync)),
@@ -190,28 +190,28 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(() => ArmorHandsAsync(true))),
             new("SET05b", "Client turns on Destroy Item's instant destruction mid-game; both peers destroy the item at "
                 + "the job's first step",
-                () => MidGameAsync(() => DestroyAsync("b", true))),
+                () => MidGameAsync(() => DestroyAsync("b", true))) { NeedsWindow = true },
             new("SET05c", "Client rejoins after the change to Destroy Item; both peers still destroy an item at once",
-                () => MidGameAsync(DestroyAfterRejoinAsync)),
+                () => MidGameAsync(DestroyAfterRejoinAsync)) { NeedsWindow = true },
             new("SET05d", "Client uses Destroy Item's settings window: drawing it sends nothing, a slider's drag is one "
                 + "change, two changes in a row both count, and a change taken back at once is gone",
-                () => MidGameAsync(DestroyWindowAsync)),
+                () => MidGameAsync(DestroyWindowAsync)) { NeedsWindow = true },
             new("SET05e", "Client leaves the game and has its own Destroy Item settings again",
-                () => MidGameAsync(DestroyOwnSettingsAsync)),
+                () => MidGameAsync(DestroyOwnSettingsAsync)) { NeedsWindow = true },
             new("SET05f", "Two colonies each keep their own Destroy Item settings as the game switches between them",
                 () => MidGameAsync(DestroyColoniesAsync)),
             new("SET07b", "Client turns off Trading Spot's visitors setting mid-game; both peers leave a visitor "
                 + "lord's chill spot alone",
-                () => MidGameAsync(VisitorsLeftAloneAsync)),
+                () => MidGameAsync(VisitorsLeftAloneAsync)) { NeedsWindow = true },
             new("SET07d", "Client turns off Trading Spot's work to place mid-game; the host's deconstruction of a spot "
                 + "and its new spot are done at once on both peers",
-                () => MidGameAsync(SpotWithoutWorkAsync)),
+                () => MidGameAsync(SpotWithoutWorkAsync)) { NeedsWindow = true },
             new("SET09b", "Client turns off Cook Spoiling First's home-zone limit mid-game; on both peers the cook takes "
                 + "the food that rots sooner outside the home area",
-                () => MidGameAsync(() => CookPickAsync("b", true, farAllowed: true))),
+                () => MidGameAsync(() => CookPickAsync("b", true, farAllowed: true))) { NeedsWindow = true },
             new("SET09c", "Client rejoins after the change to Cook Spoiling First; a new cook still takes the food outside "
                 + "the home area on both peers",
-                () => MidGameAsync(CookPickAfterRejoinAsync)),
+                () => MidGameAsync(CookPickAfterRejoinAsync)) { NeedsWindow = true },
             new("SET10b", "Client turns off Common Sense's separate meals mid-game; a meal put down on an insect-meat "
                 + "meal stacks alike",
                 () => MidGameAsync(() => MealsAsync("b", true)))
@@ -226,16 +226,16 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(LandformsAtJoinAsync)),
             new("SET12b", "Client disables landforms in Geological Landforms' window mid-game; it is told only the "
                 + "host can, and both games keep the host's landforms, on a new map too",
-                () => MidGameAsync(LandformsRefusedAsync)),
+                () => MidGameAsync(LandformsRefusedAsync)) { NeedsWindow = true },
             new("SET12c", "Host disables every landform in the window; on both peers earlier and new maps' tiles have "
                 + "none, and a mountain only a landform made passable cannot be reached",
-                () => MidGameAsync(LandformsDisabledAsync)),
+                () => MidGameAsync(LandformsDisabledAsync)) { NeedsWindow = true },
             new("SET12d", "Client, whose own files keep every landform, rejoins after the host disabled them; both "
                 + "worlds stay without them and no settings file changed",
-                () => MidGameAsync(LandformsAfterRejoinAsync)),
+                () => MidGameAsync(LandformsAfterRejoinAsync)) { NeedsWindow = true },
             new("SET12e", "Reset of Geological Landforms' settings: the client is refused; the host's drops its unsent "
                 + "change, takes effect on both peers and leaves its own options alone",
-                () => MidGameAsync(LandformsResetAsync)),
+                () => MidGameAsync(LandformsResetAsync)) { NeedsWindow = true },
         ];
     }
 
@@ -422,7 +422,8 @@ internal sealed class ModSettingsSuite : CompatSuite
     // The dirt SET02d and SET02e look at: one layer on this many of the bedroom's 25 cells.
     private const int DirtyCells = 10;
 
-    // A dirty bedroom with a pawn who can see, the filth tweak on, and the game paused.
+    // A dirty bedroom with a pawn who can see, the filth tweak on, and the game paused. Both games have all of it, and
+    // neither has been asked for the room's beauty.
     private async Task<string> DirtyBedroomAsync(string part)
     {
         var looker = $"set02{part} looker";
@@ -440,6 +441,8 @@ internal sealed class ModSettingsSuite : CompatSuite
             ["name"] = looker, ["near"] = Bed, ["work"] = new JsonArray(), ["only"] = true, ["joy"] = 1,
         }, ct);
         await host.RequestAsync("dirt", "dirt", new JsonObject { ["in"] = Bed, ["count"] = DirtyCells }, ct);
+        // The looker came after the earlier dirt went, so with both there the dirt is this case's.
+        await WaitInspect(i => Spawned(i, looker) && Count(i, "counts", "Filth_Dirt") == DirtyCells, ["Filth_Dirt"]);
         return looker;
     }
 
@@ -474,8 +477,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
 
         // The need follows what the pawn sees every 150 ticks: two rounds.
-        var tick = (int)(await host.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct))["tick"]!;
-        await RunUntilStateAsync(state, r => (int)r["tick"]! >= (tick + 300), 60);
+        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 300 }, "Ultrafast");
         var later = await WaitPeersAsync(state, []);
         evidence["later"] = Arr(later);
         RequireUntweakedRoom(later, clean, evidence);
@@ -642,7 +644,8 @@ internal sealed class ModSettingsSuite : CompatSuite
             // An earlier case's cutter, whose table still has its bill, would take this one's chunk.
             ["names"] = new JsonArray("set03b table"), ["if_present"] = true, ["defs"] = new JsonArray("ChunkGranite"),
         }, ct);
-        await Spawn((table, "TableStonecutter"));
+        // On a floor, which needs the cells around it free: an earlier case's cook may have left food on the chunk's.
+        await SpawnOnFloor("Concrete", false, (table, "TableStonecutter"));
         // Behind the table: an item spawned near the map's centre can land in SET02's bedroom, which has no door.
         await host.RequestAsync("drop", "dropped", new JsonObject
         {
@@ -652,6 +655,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             ["name"] = cutter, ["near"] = table, ["work"] = new JsonArray("Crafting", "Art"), ["only"] = true, ["joy"] = 1,
         }, ct);
+        await WaitInspect(i => Spawned(i, cutter));
         await host.RequestAsync("add bill", "bill_added", new JsonObject
         {
             ["on"] = table, ["recipe"] = GraniteBlocks, ["pawn"] = cutter,
@@ -660,9 +664,10 @@ internal sealed class ModSettingsSuite : CompatSuite
         var before = (await WaitPeersAsync(state, []))[0]["state"]!.AsObject();
         var after = await NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStateAsync(state,
-                r => (Experience(r, cutter, "Artistic") > Experience(before, cutter, "Artistic"))
-                    || (Experience(r, cutter, "Crafting") > Experience(before, cutter, "Crafting")), 180);
+            await RunUntilStoppedAsync("learned", new JsonObject
+            {
+                ["pawn"] = cutter, ["skills"] = new JsonArray("Artistic", "Crafting"), ["within"] = WorkTicks,
+            }, "Ultrafast");
             return await WaitPeersAsync(state, []);
         });
         var evidence = new JsonObject { ["before"] = before.DeepClone(), ["after"] = Arr(after) };
@@ -829,10 +834,12 @@ internal sealed class ModSettingsSuite : CompatSuite
             await WaitSettingAsync(DestroyItem, "instantDestruction", "True");
         }
 
-        JsonObject[] running, after;
+        JsonObject[] after;
         try
         {
-            running = await RunUntil(i => !Spawned(i, item) || (Health(i, item) < start), timeoutSeconds: WorkSeconds);
+            // At normal speed: a damaged item is gone after some 1500 ticks, and the pause comes a few updates late.
+            await RunUntilStoppedAsync("damaged", new JsonObject { ["thing"] = item, ["within"] = WorkTicks },
+                timeoutSeconds: 300);
             after = await WaitInspect();
         }
         catch (Exception e) when (e is CaseFailure or TimeoutException)
@@ -860,7 +867,6 @@ internal sealed class ModSettingsSuite : CompatSuite
         return new JsonObject
         {
             ["set"] = set?.DeepClone(), ["start_hit_points"] = start, ["hit_points"] = Health(after[0], item),
-            ["running"] = Arr(running),
         };
     }
 
@@ -986,17 +992,26 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
     }
 
-    // How many settings changes the host has run.
-    private async Task<int> SettingsCommandsAsync()
+    // How many settings changes the host has run, refused ones too.
+    private Task<int> SettingsCommandsAsync()
     {
-        return (int)(await host.EventAsync("settings commands", "settings_commands", ct))["count"]!;
+        return SettingsCommandsAsync(host);
     }
 
-    // Gives the colony these settings with compat's own command, for values the case does not set in the window.
-    private Task SetColonySettingsAsync(JsonObject values, string mod = DestroyItem)
+    private async Task<int> SettingsCommandsAsync(Peer peer)
     {
-        return client.RequestAsync("colony settings", "colony_settings",
+        return (int)(await peer.EventAsync("settings commands", "settings_commands", ct))["count"]!;
+    }
+
+    // Gives the colony these settings with compat's own command, for values the case does not set in the window, and
+    // waits until both games have run it: a refused change, or one to the values it has, shows in no setting.
+    private async Task SetColonySettingsAsync(JsonObject values, string mod = DestroyItem)
+    {
+        var (onHost, onClient) = (await SettingsCommandsAsync(host), await SettingsCommandsAsync(client));
+        await client.RequestAsync("colony settings", "colony_settings",
             new JsonObject { ["mod"] = mod, ["values"] = values }, ct);
+        await Until(async () => await SettingsCommandsAsync(host) > onHost && await SettingsCommandsAsync(client) > onClient,
+            20, $"The change to the colony's settings of {mod} did not run on both peers");
     }
 
     private static int? Health(JsonObject inspected, string name)
@@ -1034,6 +1049,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             ["name"] = visitor, ["near"] = spot, ["distance"] = 15,
         }, ct);
+        await WaitInspect(i => Spawned(i, visitor));
         return visitor;
     }
 
@@ -1047,29 +1063,26 @@ internal sealed class ModSettingsSuite : CompatSuite
         var (spot, cell) = await SpotAsync("a");
         var visitor = await VisitorAsync("a", spot);
         var state = new JsonObject { ["lords"] = new JsonArray(visitor) };
-        // The spot moves a lord on the first tick after it came, on both peers: by the tick the host's lord moves, the
-        // client's has moved too, unless its setting is off. Each peer's own report at that tick is compared, before a
-        // desync the divergence leads to can stop the client or hold the host.
-        var moved = await RunUntilStateAsync(state, r => ChillSpot(r, visitor) == cell, 60);
-        var own = await OwnStatesAtHostTickAsync(state);
-        var spots = own.Select(r => ChillSpot(r, visitor)).ToArray();
-        var evidence = new JsonObject { ["spot"] = cell, ["moved"] = moved.DeepClone(), ["own"] = Arr(own) };
-        if (spots[0] != spots[1])
+        // The spot moves a lord on the first tick after it came, on both peers, unless the client's setting is off.
+        var moved = await NamingDivergenceAsync(state, async () =>
         {
-            throw new CaseFailure($"Peers differ: lords.{visitor}.chill_spot: host {spots[0]}, client {spots[1]}, at "
-                + $"the host's tick {own[0]["tick"]} (the client's {own[1]["tick"]})", evidence);
-        }
-
-        evidence["state"] = Arr(await RunOnAsync(state, (int)own[0]["tick"]!));
+            await RunUntilStoppedAsync("chill spot", new JsonObject
+            {
+                ["visitor"] = visitor, ["at"] = spot, ["within"] = 600,
+            }, "Ultrafast");
+            return await WaitPeersAsync(state, [], r => ChillSpot(r["state"]!.AsObject(), visitor) == cell);
+        });
+        var evidence = new JsonObject { ["spot"] = cell, ["moved"] = Arr(moved) };
+        evidence["state"] = Arr(await RunOnAsync(state));
         return evidence;
     }
 
-    // 120 ticks after the tick, so a peer that moves a lord later has done it too.
-    private Task<JsonObject[]> RunOnAsync(JsonObject state, int tick)
+    // 120 ticks on, so a peer that moves a lord later has done it too.
+    private Task<JsonObject[]> RunOnAsync(JsonObject state)
     {
         return NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStateAsync(state, r => (int)r["tick"]! >= (tick + 120), 60);
+            await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 120 }, "Ultrafast");
             return await WaitPeersAsync(state, []);
         });
     }
@@ -1084,8 +1097,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         var state = new JsonObject { ["lords"] = new JsonArray(visitor) };
         var start = await WaitPeersAsync(state, []);
         var before = ChillSpot(start[0]["state"]!.AsObject(), visitor);
-        var tick = (int)(await host.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct))["tick"]!;
-        var pair = await RunOnAsync(state, tick);
+        var pair = await RunOnAsync(state);
         var evidence = new JsonObject { ["spot"] = cell, ["set"] = used, ["chill_spot"] = before, ["state"] = Arr(pair) };
         foreach (var peer in pair)
         {
@@ -1129,28 +1141,6 @@ internal sealed class ModSettingsSuite : CompatSuite
     private static string[] Built(JsonObject report)
     {
         return report["state"]!["built"]!["TradingSpot"]!.AsArray().Select(b => (string)b!).ToArray();
-    }
-
-    /// <summary>
-    /// Each peer's own state report with the game paused, host first: the client's once it has caught up with the tick
-    /// the host paused at, or, when it stopped before that tick (a desync stops it), where it stopped. Unlike
-    /// WaitPeersAsync, a desynced client is still read.
-    /// </summary>
-    private async Task<JsonObject[]> OwnStatesAtHostTickAsync(JsonObject state, int timeoutSeconds = 15)
-    {
-        var onHost = await host.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct);
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        while (true)
-        {
-            var onClient = await client.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct);
-            if (((int)onClient["tick"]! >= (int)onHost["tick"]!) || (DateTime.UtcNow >= deadline))
-            {
-                return [onHost, onClient];
-            }
-
-            await Task.Delay(200, ct);
-        }
-
     }
 
     private async Task<JsonObject> CookLimitOffAsync()
@@ -1200,10 +1190,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             }, ct);
             // A stove spawned while paused gets power once the game runs; unpowered, it offers its cook no job.
             await SpawnPowered((stove, "ElectricStove"));
-            await host.InvokeAsync("resume", ct);
-            await WaitPeersAsync(null, [(stove, "PowerComp.PowerOn")],
-                r => ReadValue(r, stove, "PowerComp.PowerOn") == "True", 60);
-            await host.InvokeAsync("pause", ct);
+            await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = stove, ["within"] = 2500 }, "Ultrafast");
             // While the game ran, a pawn may have put potatoes of its own on the map, which the cook could take.
             await host.RequestAsync("destroy", "destroyed", new JsonObject
             {
@@ -1224,7 +1211,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             {
                 ["on"] = stove, ["recipe"] = "CookMealSimple", ["pawn"] = cook, ["only"] = "RawPotatoes",
             }, ct);
-            var searches = await NextBillSearchAsync(step, cook, WorkSeconds);
+            var searches = await CookSearchesAsync(step, cook);
             var evidence = new JsonObject
             {
                 ["set"] = set, ["home"] = home["state"]?["home"]?.DeepClone(),
@@ -1252,6 +1239,37 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             await RestoreOnBothAsync(CommonSense, "prefer_spoiling_ingredients", preferSpoiling);
         }
+    }
+
+    // Runs the game until the cook has searched for ingredients, and returns each peer's first search since the step,
+    // host first. Different picks can desync the game before it pauses; the picks then say more than the desync.
+    private async Task<JsonObject[]> CookSearchesAsync((LogTail[] Tails, int Tick) step, string cook)
+    {
+        Exception? stopped = null;
+        try
+        {
+            await RunUntilStoppedAsync("bill search", new JsonObject
+            {
+                ["pawn"] = cook, ["since"] = step.Tick, ["within"] = WorkTicks,
+            }, "Ultrafast");
+            // At the same tick, so the client has made the host's searches too.
+            await WaitPeersAsync([], []);
+        }
+        catch (Exception e) when (e is CaseFailure or TimeoutException)
+        {
+            stopped = e;
+        }
+
+        var found = step.Tails.Select(t => BillSearches.First(t.ReadNewLines(), cook, step.Tick)).ToArray();
+        if (found is [{ } onHost, { } onClient]
+            && (stopped == null || BillSearches.Pick(onHost) != BillSearches.Pick(onClient)))
+        {
+            return [onHost, onClient];
+        }
+
+        throw new CaseFailure($"{stopped?.Message ?? "The game stopped"}; {cook}'s first search: host "
+            + $"{found[0]?.ToJsonString() ?? "none"}, client {found[1]?.ToJsonString() ?? "none"}",
+            (stopped as CaseFailure)?.Evidence);
     }
 
     private async Task SpawnRottingAsync(string name, string near, int distance, float rot)
@@ -1389,7 +1407,6 @@ internal sealed class ModSettingsSuite : CompatSuite
             ["mod"] = Landforms, ["values"] = values.DeepClone(), ["shared"] = true,
         }, ct);
         await SetColonySettingsAsync(values, Landforms);
-        await Until(async () => await SettingsCommandsAsync() > commands, 20, "The colony's command did not run");
         var ran = await SettingsCommandsAsync() - commands;
         var after = await LandformWorldAsync();
         var evidence = new JsonObject
@@ -1429,8 +1446,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             throw new CaseFailure("The mountain without a landform can still be crossed", evidence);
         }
 
-        await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = "set12 c" }, ct,
-            timeoutSeconds: 300);
+        await NewMapAsync("set12 c");
         var state = new JsonObject { ["map_tiles"] = new JsonArray("set12 a", "set12 c") };
         var maps = await WaitState(state, timeoutSeconds: 120);
         evidence["maps"] = Arr(maps);
@@ -1593,13 +1609,21 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
     }
 
+    // Makes a map next to the home tile, and waits until both games have it: one asked about a map it does not have fails.
+    private async Task<JsonObject> NewMapAsync(string name)
+    {
+        var created = (JsonObject)(await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = name }, ct,
+            timeoutSeconds: 300)).DeepClone();
+        await WaitInspect(i => i["maps"]?.AsArray().Any(m => (string?)m!["name"] == name) == true, timeoutSeconds: 120);
+        return created;
+    }
+
     // A new map next to the home tile, made on both peers, and the landforms and terrain of its tile and of the earlier
     // maps named, on both.
     private async Task<JsonNode> NewMapLandformAsync(string name, params string[] earlier)
     {
         await host.InvokeAsync("pause", ct);
-        var created = await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = name }, ct,
-            timeoutSeconds: 300);
+        var created = await NewMapAsync(name);
         var maps = new[] { name }.Concat(earlier).ToArray();
         var state = new JsonObject { ["map_tiles"] = new JsonArray(maps.Select(m => (JsonNode?)m).ToArray()) };
         var pair = await WaitState(state, timeoutSeconds: 120);
@@ -1609,7 +1633,7 @@ internal sealed class ModSettingsSuite : CompatSuite
                 + pair[0]["map_tiles"]?.ToJsonString());
         }
 
-        return new JsonObject { ["created"] = created.DeepClone(), ["state"] = Arr(pair) };
+        return new JsonObject { ["created"] = created, ["state"] = Arr(pair) };
     }
 
     // Runs work that compares the peers' state. A desync stops the comparison before it names what differs, so each

@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace LiveTests.Runner;
 
+// TODO RIMW-305: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Pick Up And Haul: a colonist takes several stacks into its inventory and unloads them at a stockpile, instead of
 /// carrying one stack at a time. Three things in it could split the peers. Its haul menu reads the map's shared list of
@@ -71,7 +73,7 @@ internal sealed class PickUpAndHaulSuite : CompatSuite
                 + "them alike", RejoinAsync),
             // Last: without synced settings the peers part here.
             new("PUAH08", "Client changes the free space a colonist needs and allows corpses; both peers haul by the new "
-                + "settings", SettingsAsync),
+                + "settings", SettingsAsync) { NeedsWindow = true },
         ];
     }
 
@@ -269,6 +271,7 @@ internal sealed class PickUpAndHaulSuite : CompatSuite
                 ["name"] = i.Name, ["def"] = i.Def, ["kind"] = i.Kind, ["count"] = i.Count, ["dx"] = i.Dx, ["dz"] = i.Dz,
             }).ToArray()),
         }, ct);
+        await BothHaveAsync();
         await WaitPeersAsync(HaulingRequest(), []);
     }
 

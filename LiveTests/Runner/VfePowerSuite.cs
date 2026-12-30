@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace LiveTests.Runner;
 
+// TODO RIMW-321: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Vanilla Furniture Expanded - Power. Its violence generator takes fuel from fresh human corpses nearby and has an
 /// on/off button, which compat syncs. The mod's settings, which each player has their own of, decide in the tick how
@@ -55,9 +57,9 @@ internal sealed class VfePowerSuite : CompatSuite
             new("VFEPOW04", "Client rejoins with the generator off; it stays off with its fuel, and the client can switch it on",
                 RejoinAsync),
             new("VFEPOW05", "Client changes in the mod's settings how much fuel a corpse gives; both peers' generators get that",
-                FuelSettingAsync),
+                FuelSettingAsync) { NeedsWindow = true },
             new("VFEPOW06", "Client changes the solar output in the mod's settings; both peers' generators make that much",
-                SolarSettingAsync),
+                SolarSettingAsync) { NeedsWindow = true },
         ];
     }
 

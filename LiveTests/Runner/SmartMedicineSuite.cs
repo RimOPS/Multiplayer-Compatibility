@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace LiveTests.Runner;
 
+// TODO RIMW-311: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Smart Medicine - Continued: stock-up counts, copy and paste, clear and stop, a wound's care priority, the drop side
 /// effect and the temporary tend spot's cancel button, each from the client; and a guard on the doctor's own tending.
@@ -236,6 +238,8 @@ internal sealed class SmartMedicineSuite : CompatSuite
     {
         await host.RequestAsync("injure", "injured",
             new JsonObject { ["pawn"] = pawn, ["hediff"] = "Cut", ["severity"] = 6, ["downed"] = downed }, ct);
+        // The inspection doesn't compare wounds, and the client opens the wound's menu next.
+        await BothHaveAsync();
         await WaitInspect();
     }
 

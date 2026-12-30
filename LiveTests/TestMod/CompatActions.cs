@@ -19,6 +19,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAll));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PlaceBlueprintNamed));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PickUpAndDeliver));
+        RegisterRunUntil();
         RegisterFixtures();
         RegisterReplaceStuff();
         RegisterDefensivePositions();
@@ -27,9 +28,24 @@ public static partial class Actions
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();
+        RegisterSocial();
+        RegisterSettlers();
         RegisterHauling();
+        RegisterAllowTool();
         RegisterFarming();
+        StateGroups["mushrooms"] = MushroomZones;
         RegisterPower();
+        RegisterTraits();
+        RegisterMinimap();
+        RegisterLandforms();
+        RegisterVehicles();
+        RegisterGarages();
+        RegisterRoads();
+        RegisterMapPreview();
+        RegisterProcessors();
+        RegisterBrewing();
+        RegisterMorePlants();
+        RegisterEndangered();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
     }

@@ -1,11 +1,35 @@
 # Multiplayer Compatibility coverage
 
-Of the 60 most subscribed Workshop items on 2026-12-20, **23** have a dedicated suite.
-Seventeen exercise gameplay and six check loading only. The other 37 have suite tickets in the backlog.
-The 23 account for 56.5% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
+**This file is a snapshot.** It shows the run of all suites on 30 December 2026, and is updated only with a full run for a
+release. New suites and fixes don't change it. The ongoing coverage is in the Multica document "Live-test coverage:
+Multiplayer-Compatibility".
+
+Of the 60 most subscribed Workshop items on 2026-12-20, **28** have a dedicated suite.
+Twenty-two exercise gameplay and six check loading only. The other 32 have suite tickets in the backlog.
+The 28 account for 64.8% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
 
 Use `multiplayer-compat-livetests --help` to list suites and `--suite <name>` to run one.
 See [Running it](README.md#running-it) for setup.
+
+## The last run of all suites
+
+30 December 2026, every suite once, all with the same build. Nothing that was played failed.
+
+| | |
+|---|---|
+| Suites | 47, of which 46 ran |
+| Checks | 360 passed, 0 failed, 3 blocked. 92 of these 363 are the two that every suite begins with: both games join, and compat has loaded its patches |
+| Compat | `e0ded0b`, from pull request #88 |
+| Multiplayer | `integration`, `980fc06` |
+| Test harness | `58839f8` |
+| Game | RimWorld 1.7.5041, no DLC, macOS 27.2.1 on Apple silicon |
+
+- **`dubs-mint-minimap` didn't start:** two functions of the test mod had the same name. With the fix (`6b2fbe0`, also in
+  #88) it passed twice, 8 of 8.
+- **Blocked:** QB11 in `quality-builder`, because the master builder sent no novice away from a bed frame. SET10a and SET10b
+  in `mod-settings`, because Common Sense's "separate meals" changes nothing that they could compare.
+- **What it doesn't say:** each suite ran once, on one computer, and not on Windows. A pass doesn't show that a case would
+  notice a broken patch.
 
 ## How the ranking was made
 
@@ -41,7 +65,7 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 1 | [HugsLib](https://steamcommunity.com/sharedfiles/filedetails/?id=818773962) | 2,487,111 | no |  | [1.7 port, PR #118](https://github.com/UnlimitedHugs/RimworldHugsLib/pull/118) | `HugsLib.cs` | hugslib (load) | — |
 | 2 | [Vanilla Expanded Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=2023507013) | 2,068,184 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaExpandedFramework) | `VanillaExpandedFramework.cs`, `VanillaExpandedFrameworkReferenced.cs` | vanilla-expanded-framework, vfe-factory | `2a9b2f0`, `b0c4aa0` |
 | 3 | [Pick Up And Haul](https://steamcommunity.com/sharedfiles/filedetails/?id=1279012058) | 1,760,159 | no |  | [GitHub](https://github.com/Mehni/PickUpAndHaul) | `PickupAndHaul.cs` | pick-up-and-haul | Suite RIMW-150 |
-| 4 | [Allow Tool](https://steamcommunity.com/sharedfiles/filedetails/?id=761421485) | 1,377,061 | no |  | [1.7 port, PR #66](https://github.com/UnlimitedHugs/RimworldAllowTool/pull/66) | `AllowTool.cs` | allow-tool | Extend RIMW-33, `738a5ab` |
+| 4 | [Allow Tool](https://steamcommunity.com/sharedfiles/filedetails/?id=761421485) | 1,377,061 | no |  | [1.7 port, PR #66](https://github.com/UnlimitedHugs/RimworldAllowTool/pull/66) | `AllowTool.cs` | allow-tool | Suite RIMW-33, `738a5ab` |
 | 5 | [Humanoid Alien Races](https://steamcommunity.com/sharedfiles/filedetails/?id=839005762) | 1,135,408 | yes |  | [GitHub](https://github.com/erdelf/AlienRaces) | `AlienRace.cs` | humanoid-alien-races (load) | — |
 | 6 | [Vanilla Furniture Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1718190143) | 1,124,054 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded) | `VanillaFurnitureExpanded.cs` | vanilla-furniture-expanded | — |
 | 7 | [Common Sense](https://steamcommunity.com/sharedfiles/filedetails/?id=1561769193) | 1,100,923 | yes |  | [GitHub](https://github.com/catgirlfighter/RimWorld_CommonSense) | `CommonSense.cs` | common-sense, common-sense-rpg-inventory | Extend RIMW-35, `408cb30`, `4db40fc` |
@@ -54,18 +78,18 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 14 | [Vanilla Furniture Expanded - Power](https://steamcommunity.com/sharedfiles/filedetails/?id=2062943477) | 902,819 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded-Power) | `VanillaFurnitureExpandedPower.cs` | vfe-power | Suite RIMW-153 |
 | 15 | [Vanilla Events Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1938420742) | 840,435 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaEventsExpanded) | `VanillaEventsExpanded.cs` | vanilla-events-expanded (load) | — |
 | 16 | [Vanilla Fishing Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1914064942) | 818,123 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFishingExpanded) | `VanillaFishingExpanded.cs` | vanilla-fishing-expanded (load) | `2a9b2f0` |
-| 17 | [Vehicle Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3014915404) | 807,821 | yes |  | [GitHub](https://github.com/SmashPhil/Vehicle-Framework) | `VehicleFramework.cs` | — | Suite RIMW-154 |
+| 17 | [Vehicle Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3014915404) | 807,821 | yes |  | [GitHub](https://github.com/SmashPhil/Vehicle-Framework) | `VehicleFramework.cs` | vehicle-framework | Suite RIMW-154 |
 | 18 | [Hospitality](https://steamcommunity.com/sharedfiles/filedetails/?id=753498552) | 756,987 | no |  | [GitHub](https://github.com/OrionFive/Hospitality) | `Hospitality.cs` | — | Suite RIMW-155 |
 | 19 | [Vanilla Hair Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=1888705256) | 715,669 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaHairExpanded) | `VanillaHairExpanded.cs` | vanilla-hair-expanded | — |
 | 20 | [Dubs Bad Hygiene](https://steamcommunity.com/sharedfiles/filedetails/?id=836308268) | 670,428 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Bad-Hygiene) | `BadHygiene.cs` | dubs-bad-hygiene | — |
-| 21 | [Vanilla Traits Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2296404655) | 661,939 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaTraitsExpanded) | `VanillaTraitsExpanded.cs` | — | Suite RIMW-156 |
-| 22 | [Dubs Mint Minimap](https://steamcommunity.com/sharedfiles/filedetails/?id=1662119905) | 658,037 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Minimap) | `DubsMintMinimap.cs` | — | Suite RIMW-157 |
-| 23 | [Vanilla Vehicles Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3014906877) | 627,541 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaVehiclesExpanded) | `VanillaVehiclesExpanded.cs` | — | Suite RIMW-158 |
+| 21 | [Vanilla Traits Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2296404655) | 661,939 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaTraitsExpanded) | `VanillaTraitsExpanded.cs` | vanilla-traits-expanded, vanilla-traits-expanded-colonies | Suite RIMW-156 |
+| 22 | [Dubs Mint Minimap](https://steamcommunity.com/sharedfiles/filedetails/?id=1662119905) | 658,037 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Minimap) | `DubsMintMinimap.cs` | dubs-mint-minimap | Suite RIMW-157 |
+| 23 | [Vanilla Vehicles Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=3014906877) | 627,541 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaVehiclesExpanded) | `VanillaVehiclesExpanded.cs` | vanilla-vehicles-expanded | Suite RIMW-158 |
 | 24 | [Vanilla Outposts Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2688941031) | 611,696 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaOutpostsExpanded) | `VanillaOutpostsExpanded.cs` | — | Suite RIMW-159 |
 | 25 | [Vanilla Ideology Expanded - Memes and Structures](https://steamcommunity.com/sharedfiles/filedetails/?id=2636329500) | 608,026 | yes | Ideology | [GitHub](https://github.com/Vanilla-Expanded/VanillaIdeologyExpanded-Memes) | `VanillaIdeologyMemes.cs` | — | Suite RIMW-160 |
 | 26 | [Vanilla Brewing Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2186560858) | 606,196 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaBrewingExpanded) | `VanillaBrewingExpanded.cs` | — | Suite RIMW-161 |
 | 27 | [Vanilla Psycasts Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2842502659) | 605,584 | yes | Royalty | [GitHub](https://github.com/Vanilla-Expanded/VanillaPsycastsExpanded) | `VanillaPsycastsExpanded.cs` | — | Suite RIMW-162 |
-| 28 | [Vanilla Social Interactions Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2439736083) | 583,921 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaSocialInteractionsExpanded) | `VanillaSocialInteractions.cs` | — | Suite RIMW-163 |
+| 28 | [Vanilla Social Interactions Expanded](https://steamcommunity.com/sharedfiles/filedetails/?id=2439736083) | 583,921 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaSocialInteractionsExpanded) | `VanillaSocialInteractions.cs` | vanilla-social-interactions-expanded | Suite RIMW-163 |
 | 29 | [RPG Style Inventory Revamped](https://steamcommunity.com/sharedfiles/filedetails/?id=2478833213) | 581,253 | yes |  | [GitHub](https://github.com/catgirlfighter/-1.0-RPG-Style-Inventory-V3.0-) | `RPGStyleInventory.cs` | rpg-style-inventory, common-sense-rpg-inventory | Extend RIMW-36, `8224f7d` |
 | 30 | [Replace Stuff - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3526354009) | 557,630 | yes |  | [GitHub](https://github.com/MemeGoddess/RimWorld-ReplaceStuff) | `ReplaceStuff.cs` | replace-stuff | Suite RIMW-18, fixed RIMW-94 through RIMW-98 |
 | 31 | [QualityBuilder](https://steamcommunity.com/sharedfiles/filedetails/?id=754637870) | 521,966 | no |  | [GitHub (continuation)](https://github.com/pkp24/QualityBuilder) | `QualityBuilder.cs` | quality-builder | Suite RIMW-22, `72bacae`, open RIMW-91 and RIMW-72 |
@@ -109,26 +133,53 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 
 ### Builds and shared coverage
 
-- The HugsLib and Allow Tool suites use the linked 1.7 ports via `--mod`. QualityBuilder uses
+- The HugsLib suite uses the linked 1.7 port via `--mod`. `allow-tool` uses the installed Workshop copies of HugsLib and
+  Allow Tool with `AnyGameVersion`, as `default-mods` does; `--mod` still runs it on the 1.7 ports. QualityBuilder uses
   [pkp24's continuation](https://steamcommunity.com/sharedfiles/filedetails/?id=3512466087) with the
   original package ID. Simple sidearms uses the installed Workshop copy with `AnyGameVersion`.
 - Medical Tab's patch also handles [Medical Tab - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3658588582).
   [RunAndGun - Continued](https://steamcommunity.com/sharedfiles/filedetails/?id=3562365100) has its own patch,
   `RunandGunContinued.cs`. Both continuations have a 1.7 tag. Check the package ID before attributing results.
-- `default-mods` (RIMW-40) loads 62 Workshop mods, checks nine compat registrations and covers an hour of play,
+- `default-mods` (RIMW-40) loads 63 Workshop mods, checks nine compat registrations and covers an hour of play,
   a view switch, a rejoin and configuration sync. `warm-join` (RIMW-30) runs the same list for a day with three
   rejoins. Both include Pick Up And Haul. RIMW-39 plans a colony hauling check.
 - `pick-up-and-haul` (RIMW-150) targets the order of the map's list of things to haul, the unload order and the
   mod's settings. It uses the installed Workshop copy with `AnyGameVersion`. Hauling by animals and mechanoids
   has no case.
+- `allow-tool` (RIMW-33) covers one right-click menu option of each kind that compat treats differently, urgent hauling,
+  drafted hunting and strip mining. Strip mining leaves each player's own spacing in their copy of the world, which AT10
+  notes. AT11 to AT15 (RIMW-263) cover the urgent hauling list over time, the "no storage" alert, and orders given by
+  dragging or with Shift held. RimWorld 1.7 never calls `FixedUpdate`, from which the alert looks for things, so the
+  alert stays silent in play, and AT12 makes that call itself. In AT14 the host holds Shift, then Ctrl.
 - `vfe-farming` (RIMW-152) runs the sprinkler with the players on one map and on two, as only a player who views
   its map sees its water. The runner downloads Farming and the framework from the Workshop.
 - `vfe-power` (RIMW-153) covers the violence generator's button and two of the mod's settings, a corpse's fuel and the
   solar output. The nuclear plant, whose two settings sync the same way, has no case.
+- `vehicle-framework` (RIMW-154) uses the vehicles of Vanilla Vehicles Expanded, which the runner downloads with the
+  mod: fuel, crew, driving, cargo, the turret, paint, roads, vehicle caravans, three of the settings, what the world costs
+  vehicles on a new day, and flying, also to trade, visit, attack and land at a site, and while the players view
+  different maps. The mod's release build has fishing switched off, so the fishing cases switch it on themselves.
+  Garage doors are in `vanilla-vehicles-expanded`, the settings of single vehicles RIMW-253. Upgrades have no case, as no vehicle of either
+  mod has any.
+- `vanilla-vehicles-expanded` (RIMW-158) covers the garage doors, also during a rejoin, the flamethrower that is loaded
+  from the tank, and the refuelling pump. No 1.7 vehicle has the mod's fridge or smoke launcher and none of its wrecks can
+  be restored, so the test mod adds these to defs of its own choice. The handbrake setting is shared, but has no effect on
+  1.7, as Vehicle Framework takes the mod's handbrake away from every vehicle; VVE05 fails when that changes. The Ideology precepts about
+  driving and the rocket launcher's smoke have no case.
+- `vanilla-traits-expanded` (RIMW-156) covers the traits that react to orders, enemies and the colony's animals, and
+  unticking traits in the settings during a game. `vanilla-traits-expanded-colonies` has the cowards in a game with several
+  colonies. The traits that act by themselves, without a player's order, have no case.
+- `dubs-mint-minimap` (RIMW-157) covers the map ping, which is the only thing the mod shares, and that the window, the
+  settings and the attack alerts stay each player's own. The build tested has no synced settings.
+- `vanilla-social-interactions-expanded` (RIMW-163) covers what the mod remembers about pawns through a rejoin, the traits
+  and inspirations it gives, two of its settings (all fourteen sync the same way), teaching, venting to a friend and
+  building side by side. The mod's gatherings and memories of events have no case: the game starts them by itself in the tick.
+  Both game windows must be visible for it.
 - `common-sense-rpg-inventory` tests the unload controls with both mods active. In `mod-settings` (RIMW-31),
   Common Sense's SET10a and SET10b are blocked because the test meals already stay apart in vanilla.
 - Both game windows must be visible for the GUI cases in `vanilla-furniture-expanded`, `vanilla-hair-expanded`,
-  `vfe-pirates`, `vfe-factory` and `vqe-the-generator`. The framework's production overclock case uses a Factory
+  `vfe-pirates`, `vfe-factory` and `vqe-the-generator`. A headless run reports these and every other case that needs a
+  drawn window BLOCKED. The framework's production overclock case uses a Factory
   smelter. Ability autocast and the hire dialog still lack cases.
 
 ### Outside the top 60
@@ -163,12 +214,14 @@ including the Smarter Construction cache fix (`ebee5cc`) and the Performance Opt
 | vanilla-expanded-framework | The animal draft gizmo moved out of the `Pawn.GetGizmos` postfix, so compat threw while patching it; the toggle itself stayed synced through Multiplayer's `Drafted` setter | `b0c4aa0` |
 | rpg-style-inventory | Dropping from the gear tab threw a NullReferenceException on every peer: the tab built by the sync worker has no `cachedPawn` | `8224f7d` |
 | allow-tool | Compat failed to load against the 1.7 port: the newer compiler captures the finish-off closure differently. AT04 then uses the finish-off menu option; with compat's registration removed it fails, because Multiplayer's own job sync loses the melee verb | `738a5ab` |
+| allow-tool | Four bugs in the patch. The list of urgent hauling was never made again with time, so an item allowed after the hauler had looked was not hauled. The "no storage" alert read that shared list and could find none. Finish Off and Harvest Fully Grown checked Shift and Ctrl on each player's own keyboard. Haul Urgently with Shift made only the dragging player's colonists look for a job. AT11 to AT15 cover them | RIMW-263 |
 | quality-builder | Compat failed to load against the 1.7 continuation: its quality menus' lambdas moved, the gizmo's into a closure over the selection and the designator's onto the designator itself, so the `<>c` classes compat looked for are gone. QB02, QB04 and QB06 each fail with their compat sync removed; without the designator's sync worker the quality picked for it is lost, because Multiplayer builds a new designator for each synced designation | `72bacae` |
 | common-sense-rpg-inventory, default-mods | Compat failed to load for Common Sense with RPG Style Inventory active: the 1.7 build moved its patches to `CommonSense.Patches`, so the gear-tab menu patch was not found, and the wander postfix compat patched for Unity's random numbers is gone (it no longer uses them). Then the unload mark reached the other peer on a checker comp created without its "was in inventory" flag, which Common Sense uses to put carried items back. CSRPG02 and CSRPG03 each fail with their compat sync removed | `408cb30` |
 | common-sense-rpg-inventory | Looking at a pawn's gear changed only the looking player's game: drawing a gear row asks Common Sense for the item's checker, which created the comp and set its "was in inventory" flag on that peer alone. In the interface compat now hands Common Sense a detached checker, and a synced change resolves it to the real comp on every peer; loading a save still creates the real one. CSRPG02 fails without it. CSRPG05–07 cover cancelling the unload of an overloaded colonist, which drops the item | `4db40fc` |
 | vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 | misc-training | Repair changed the shooting range and its home-area cell on one peer. Auto-rearm also changed locally. The current cases are MT01 and MT02. | RIMW-41 (`7cfcf7c`) |
 | replace-stuff | The replace designator lost the chosen material. Fog checks depended on the viewed map and local toggle. Bridge cancellation read the local selection. A join could lose shelf storage settings. | RIMW-94 through RIMW-98 (`c6c74c8`) |
+| roads-of-the-rim | Compat had no patch for the mod. A construction site, its planned road, stopping work and removing a site changed only the game of the player who clicked (RR01 to RR03). Asking an ally for help (RR04) was equal already, because Multiplayer syncs the choices in the comms dialog. A player who joined during such a call broke it, though: Multiplayer did not save the mod's choices. RR05 to RR11 cover the planning, the mod's settings and a day of work | RIMW-261 |
 
 ## Adding a suite
 
@@ -177,4 +230,5 @@ Declare the required mods and DLC, then perform the action on one peer. Verify t
 the relevant state on both peers. Keep the case IDs stable and report missing prerequisites as BLOCKED.
 
 If cases fail, open or update **one fix ticket per mod** with all failing case IDs, reproduction steps and
-evidence from both peers. Link it from the suite ticket and update this table when the suite or fix lands.
+evidence from both peers. Link it from the suite ticket. When the suite or fix lands, its coverage goes into the
+Multica document, not into this file.

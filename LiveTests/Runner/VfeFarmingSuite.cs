@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace LiveTests.Runner;
 
+// TODO RIMW-319: nice to have with the next update of this suite: wait and pause in one request
+// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
 /// Vanilla Furniture Expanded - Farming. Its scarecrow frightens small animals nearby every 600 ticks, and a button makes
 /// it frighten tame ones too, which compat syncs. Its sprinkler helps the plants around it once a day, and in the same
@@ -59,7 +61,7 @@ internal sealed class VfeFarmingSuite : CompatSuite
             new("VFEF04", "Save/reload with the button on; the hares do the same on both peers, and the client's button "
                 + "still works", ReloadAsync),
             new("VFEF05", "The sprinkler runs with the client's camera in a far corner of the map; the plants in its reach "
-                + "grow alike", () => SprinkleAsync(hostOnB: false, clientOnB: false)),
+                + "grow alike", () => SprinkleAsync(hostOnB: false, clientOnB: false)) { NeedsWindow = true },
             new("VFEF06", "The sprinkler runs on map A while the client views map B", () => SprinkleAsync(hostOnB: false, clientOnB: true)),
             new("VFEF07", "The sprinkler runs on map A, which the client views, while the host views map B",
                 () => SprinkleAsync(hostOnB: true, clientOnB: false)),
@@ -104,10 +106,16 @@ internal sealed class VfeFarmingSuite : CompatSuite
         };
     }
 
+    private static bool FledHaresMoved(JsonNode now, JsonNode placed)
+    {
+        return new[] { WildHare, TameHare }.All(h => !Fled(now, h) || (string?)now["hares"]![h] != (string?)placed["hares"]![h]);
+    }
+
     private async Task NewSiteAsync()
     {
         await host.InvokeAsync("pause", ct);
         await host.RequestAsync("scarecrow layout", "scarecrow_layout", new JsonObject(), ct);
+        await BothHaveAsync();
         await WaitInspect(i => Spawned(i, "scarecrow"));
     }
 
@@ -130,7 +138,9 @@ internal sealed class VfeFarmingSuite : CompatSuite
         var placed = await WaitPeersAsync(ScarecrowRequest(), [],
             r => Hare(r, TameHare) != null && Hare(r, WildHare) != null && Scarecrow(r)["scared"]!.AsArray().Count == 0);
         var start = (int)placed[0]["state"]!["tick"]!;
-        await RunAsync(ScarecrowRequest(), s => Fled(s["scarecrow"]!, WildHare) || (int)s["tick"]! > start + (2 * Pulse));
+        // A frightened hare is on its cell for some ticks more.
+        await RunAsync(ScarecrowRequest(), s => (Fled(s["scarecrow"]!, WildHare) && FledHaresMoved(s["scarecrow"]!, Scarecrow(placed[0])))
+            || (int)s["tick"]! > start + (2 * Pulse));
         var after = await WaitPeersAsync(ScarecrowRequest(), []);
         var evidence = new JsonObject { ["placed"] = Arr(placed), ["after"] = Arr(after) };
         var state = Scarecrow(after[0]);
@@ -164,10 +174,13 @@ internal sealed class VfeFarmingSuite : CompatSuite
         {
             var made = await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = MapB }, ct, 180);
             _mapB = (int)made["id"]!;
+            await BothHaveAsync(180);
         }
 
         await ViewBothAsync(hostOnB, clientOnB);
         var layout = await host.RequestAsync("sprinkler layout", "sprinkler_layout", new JsonObject(), ct);
+        await BothHaveAsync();
+        await WaitInspect(i => Spawned(i, "sprinkler"));
         var before = await WaitPeersAsync(SprinklerRequest(), []);
         if (!hostOnB && !clientOnB)
         {
@@ -221,6 +234,7 @@ internal sealed class VfeFarmingSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         await ViewBothAsync(hostOnB: false, clientOnB: false);
         await host.RequestAsync("planter layout", "planter_layout", new JsonObject(), ct);
+        await BothHaveAsync();
         var before = await WaitPeersAsync(PlanterRequest(), []);
         if ((string?)Planter(before[0])["crop"] == crop || Planter(before[0])["plants"]!.AsArray().Count > 0)
         {

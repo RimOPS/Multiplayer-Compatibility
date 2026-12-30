@@ -28,6 +28,7 @@ public static partial class Actions
     private static readonly Queue<(string Control, JsonElement Value)> ControlSteps = new();
     private static readonly List<object> ControlsUsed = [];
     private static Dialog_ModSettings controlWindow;
+    private static string controlRequestId;
     private static bool controlsHooked, controlUsedThisDraw, controlWindowDrawing;
     private static JsonElement? controlCloseState;
     private static int slidersDrawn;
@@ -104,15 +105,16 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Opens the settings window of "mod" (a package ID) on this peer, uses its controls and closes it. "steps" lists
-    /// what to do, one step in each draw: "control" is the start of a control's label, or "slider 3" for the third
-    /// slider the window draws, for one without a label, and "value" what it gives the window, a bool for a checkbox,
-    /// a number for a slider and true for a radio button. With the value true, "tab General" opens the tab with that
-    /// label, "row Lake" clicks a table's row by its whole label, "button Reset" clicks the button whose label starts
-    /// so, and "dialog" answers a message box with its first button. "idle" is how many more times the window then
-    /// draws untouched, and with "hold" the mouse button counts as held until the window closes, as in a slider's drag.
-    /// "state" is a state request, answered as "at_close" right after the window closed, before any command it sent can
-    /// run. For example {"mod": "author.mymod", "steps": [{"control": "Fast mode", "value": true}], "idle": 5}.
+    /// Opens the settings window of "mod" (a package ID) on this peer, uses its controls and closes it. "class" is the
+    /// full name of its Mod class, for a mod with several. "steps" lists what to do, one step in each draw: "control"
+    /// is the start of a control's label, or "slider 3" for the third slider the window draws, for one without a label,
+    /// and "value" what it gives the window, a bool for a checkbox, a number for a slider and true for a radio button.
+    /// With the value true, "tab General" opens the tab with that label, "row Lake" clicks a table's row by its whole
+    /// label, "button Reset" clicks the button whose label starts so, and "dialog" answers a message box with its first
+    /// button. "idle" is how many more times the window then draws untouched, and with "hold" the mouse button counts
+    /// as held until the window closes, as in a slider's drag. "state" is a state request, answered as "at_close" right
+    /// after the window closed, before any command it sent can run. For example {"mod": "author.mymod", "steps":
+    /// [{"control": "Fast mode", "value": true}], "idle": 5}.
     /// </summary>
     [DebugAction(Category, "Live: use settings", allowedGameStates = AllowedGameStates.Playing)]
     public static void UseSettings()
@@ -120,7 +122,9 @@ public static partial class Actions
         RequireInterface("Change settings from the interface, like a player");
         Require(controlWindow == null && settingWindow == null, "A settings window is still open");
         var request = Request();
-        var mod = ModHandle(Str(request, "mod"));
+        var name = Str(request, "class");
+        var mod = name == null ? ModHandle(Str(request, "mod")) : LoadedModManager.GetMod(AccessTools.TypeByName(name));
+        Require(mod != null, $"No loaded mod has the Mod class {name}");
         ControlSteps.Clear();
         ControlsUsed.Clear();
         foreach (var step in request.GetProperty("steps").EnumerateArray())
@@ -134,8 +138,36 @@ public static partial class Actions
         controlDraws = 0;
         mouseHeld = Flag(request, "hold");
         HookControls();
+        // Counts what the game draws from here on, for the give up settings action.
+        HookGui();
+        guiEvents = 0;
+        lastGuiError = null;
+        controlRequestId = RequestId;
         controlWindow = new Dialog_ModSettings(mod);
         Find.WindowStack.Add(controlWindow);
+    }
+
+    /// <summary>
+    /// Gives up the use settings request that has not been answered, if there is one: closes its window and drops the
+    /// steps left, so that the next request can start. Needs nothing to be drawn. Answers as the gui status action does,
+    /// with the OnGUI events since the request, and with how often its window was drawn and the control it waited for.
+    /// </summary>
+    [DebugAction(Category, "Live: give up settings", allowedGameStates = AllowedGameStates.Invalid)]
+    public static void GiveUpSettings()
+    {
+        var window = controlWindow;
+        var next = ControlSteps.Count > 0 ? ControlSteps.Peek().Control : null;
+        controlWindow = null;
+        controlWindowDrawing = false;
+        controlCloseState = null;
+        ControlSteps.Clear();
+        window?.Close(doCloseSound: false);
+        mouseHeld = false;
+        Emit("gui_status", new
+        {
+            events = guiEvents, error = lastGuiError, waiting = window != null, draws = controlDraws,
+            used = ControlsUsed.ToArray(), next,
+        });
     }
 
     private static void HookControls()
@@ -320,7 +352,7 @@ public static partial class Actions
         {
             used = ControlsUsed.ToArray(), draws = controlDraws, missing,
             at_close = controlCloseState is { } state ? StateOf(state) : null,
-        });
+        }, controlRequestId);
     }
 
     /// <summary>
