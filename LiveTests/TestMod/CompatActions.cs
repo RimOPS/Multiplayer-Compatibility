@@ -44,6 +44,7 @@ public static partial class Actions
         RegisterProcessors();
         RegisterBrewing();
         RegisterMorePlants();
+        RegisterEndangered();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
     }
