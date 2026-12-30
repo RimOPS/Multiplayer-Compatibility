@@ -1,11 +1,35 @@
 # Multiplayer Compatibility coverage
 
+**This file is a snapshot.** It shows the run of all suites on 30 December 2026, and is updated only with a full run for a
+release. New suites and fixes don't change it. The ongoing coverage is in the Multica document "Live-test coverage:
+Multiplayer-Compatibility".
+
 Of the 60 most subscribed Workshop items on 2026-12-20, **28** have a dedicated suite.
 Twenty-two exercise gameplay and six check loading only. The other 32 have suite tickets in the backlog.
 The 28 account for 64.8% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
 
 Use `multiplayer-compat-livetests --help` to list suites and `--suite <name>` to run one.
 See [Running it](README.md#running-it) for setup.
+
+## The last run of all suites
+
+30 December 2026, every suite once, all with the same build. Nothing that was played failed.
+
+| | |
+|---|---|
+| Suites | 47, of which 46 ran |
+| Checks | 360 passed, 0 failed, 3 blocked. 92 of these 363 are the two that every suite begins with: both games join, and compat has loaded its patches |
+| Compat | `e0ded0b`, from pull request #88 |
+| Multiplayer | `integration`, `980fc06` |
+| Test harness | `58839f8` |
+| Game | RimWorld 1.7.5041, no DLC, macOS 27.2.1 on Apple silicon |
+
+- **`dubs-mint-minimap` didn't start:** two functions of the test mod had the same name. With the fix (`6b2fbe0`, also in
+  #88) it passed twice, 8 of 8.
+- **Blocked:** QB11 in `quality-builder`, because the master builder sent no novice away from a bed frame. SET10a and SET10b
+  in `mod-settings`, because Common Sense's "separate meals" changes nothing that they could compare.
+- **What it doesn't say:** each suite ran once, on one computer, and not on Windows. A pass doesn't show that a case would
+  notice a broken patch.
 
 ## How the ranking was made
 
@@ -169,14 +193,6 @@ with a suite already in place.
 genetron maintenance slider. These cases and the Factory and Pirates cases have reproduced one-sided
 changes when the corresponding sync was removed.
 
-`trade` (RIMW-32) covers four mods that change what follows a trade:
-[Just Put It Over There](https://steamcommunity.com/sharedfiles/filedetails/?id=2856471776),
-[Social Experience from Trade](https://steamcommunity.com/sharedfiles/filedetails/?id=3400608063),
-[Better Traders](https://steamcommunity.com/sharedfiles/filedetails/?id=2012774042) and
-[Trade Ships Drop Spot](https://steamcommunity.com/sharedfiles/filedetails/?id=1969732297). The client buys from a caravan
-(TR01) and from a ship (TR02), and visitors leave a gift (TR03). Compared are who hauls what and where it ends up, the
-negotiator's Social XP and the trader's goods and silver. All three cases pass; only the last mod has a compat patch.
-
 ## What the suites found
 
 ### Open findings
@@ -214,4 +230,5 @@ Declare the required mods and DLC, then perform the action on one peer. Verify t
 the relevant state on both peers. Keep the case IDs stable and report missing prerequisites as BLOCKED.
 
 If cases fail, open or update **one fix ticket per mod** with all failing case IDs, reproduction steps and
-evidence from both peers. Link it from the suite ticket and update this table when the suite or fix lands.
+evidence from both peers. Link it from the suite ticket. When the suite or fix lands, its coverage goes into the
+Multica document, not into this file.
