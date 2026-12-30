@@ -1,8 +1,8 @@
 # Multiplayer Compatibility coverage
 
-Of the 60 most subscribed Workshop items on 2026-12-20, **28** have a dedicated suite.
-Twenty-two exercise gameplay and six check loading only. The other 32 have suite tickets in the backlog.
-The 28 account for 64.4% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
+Of the 60 most subscribed Workshop items on 2026-12-20, **27** have a dedicated suite.
+Twenty-one exercise gameplay and six check loading only. The other 33 have suite tickets in the backlog.
+The 27 account for 63.3% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
 
 Use `multiplayer-compat-livetests --help` to list suites and `--suite <name>` to run one.
 See [Running it](README.md#running-it) for setup.
@@ -71,7 +71,7 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 31 | [QualityBuilder](https://steamcommunity.com/sharedfiles/filedetails/?id=754637870) | 521,966 | no |  | [GitHub (continuation)](https://github.com/pkp24/QualityBuilder) | `QualityBuilder.cs` | quality-builder | Suite RIMW-22, `72bacae`, open RIMW-91 and RIMW-72 |
 | 32 | [Vanilla Factions Expanded - Settlers](https://steamcommunity.com/sharedfiles/filedetails/?id=2052918119) | 506,796 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Settlers) | `VanillaFactionsSettlers.cs` | — | Suite RIMW-164 |
 | 33 | [Vanilla Factions Expanded - Pirates](https://steamcommunity.com/sharedfiles/filedetails/?id=2723801948) | 488,112 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Pirates) | `VanillaFactionsPirates.cs` | vfe-pirates | — |
-| 34 | [Vanilla Plants Expanded - More Plants](https://steamcommunity.com/sharedfiles/filedetails/?id=2748889667) | 470,527 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-MorePlants) | `VanillaPlantsMorePlants.cs` | vpe-more-plants | Suite RIMW-165 |
+| 34 | [Vanilla Plants Expanded - More Plants](https://steamcommunity.com/sharedfiles/filedetails/?id=2748889667) | 470,527 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-MorePlants) | `VanillaPlantsMorePlants.cs` | — | Suite RIMW-165 |
 | 35 | [Misc. Training](https://steamcommunity.com/sharedfiles/filedetails/?id=717575199) | 465,964 | yes |  | Workshop | `MiscTraining.cs` | misc-training | Suite RIMW-19, fixed RIMW-41 |
 | 36 | [Vanilla Animals Expanded — Endangered](https://steamcommunity.com/sharedfiles/filedetails/?id=2366589898) | 461,045 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaAnimalsExpanded-Endangered) | `VanillaAnimalsEndangered.cs` | — | Suite RIMW-166 |
 | 37 | [Blueprints](https://steamcommunity.com/sharedfiles/filedetails/?id=708455313) | 452,182 | no |  | [GitHub](https://github.com/fluffy-mods/Blueprints) | `Blueprints.cs` | — | Suite RIMW-167 |
@@ -146,10 +146,6 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
   and inspirations it gives, two of its settings (all fourteen sync the same way), teaching, venting to a friend and
   building side by side. The mod's gatherings and memories of events have no case: the game starts them by itself in the tick.
   Both game windows must be visible for it.
-- `vpe-more-plants` (RIMW-165) covers the two switches, the crop and the expanding of the aquatic, sandy and flower garden
-  zones, a gardener who obeys the switches, the zones' colors after a join, and the two plants with a random outcome. The
-  runner downloads the mod and Vanilla Plants Expanded from the Workshop. Only the flower garden has a case with a
-  gardener. Beans and carrots, which help each other grow, have no case: they only count plants in the tick.
 - `common-sense-rpg-inventory` tests the unload controls with both mods active. In `mod-settings` (RIMW-31),
   Common Sense's SET10a and SET10b are blocked because the test meals already stay apart in vanilla.
 - Both game windows must be visible for the GUI cases in `vanilla-furniture-expanded`, `vanilla-hair-expanded`,
@@ -199,7 +195,6 @@ including the Smarter Construction cache fix (`ebee5cc`) and the Performance Opt
 | common-sense-rpg-inventory | Looking at a pawn's gear changed only the looking player's game: drawing a gear row asks Common Sense for the item's checker, which created the comp and set its "was in inventory" flag on that peer alone. In the interface compat now hands Common Sense a detached checker, and a synced change resolves it to the real comp on every peer; loading a save still creates the real one. CSRPG02 fails without it. CSRPG05–07 cover cancelling the unload of an overloaded colonist, which drops the item | `4db40fc` |
 | vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 | misc-training | Repair changed the shooting range and its home-area cell on one peer. Auto-rearm also changed locally. The current cases are MT01 and MT02. | RIMW-41 (`7cfcf7c`) |
-| vpe-more-plants | The switches for sowing and cutting in a flower garden changed only the presser's game: compat knew the aquatic and the sandy zones, not this third kind. A zone drawn after a player joined had another color in each game, because the mod counts the colors since the game program started. VPEMP05 to 09 cover them | RIMW-165 |
 | replace-stuff | The replace designator lost the chosen material. Fog checks depended on the viewed map and local toggle. Bridge cancellation read the local selection. A join could lose shelf storage settings. | RIMW-94 through RIMW-98 (`c6c74c8`) |
 
 ## Adding a suite
