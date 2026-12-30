@@ -58,6 +58,8 @@ internal static partial class Suites
         FindLibRefreshSuite.Definition,
         // No compat patch covers it yet (RIMW-261).
         RoadsOfTheRimSuite.Definition,
+        // Its previews during play; no compat patch covers the mod yet (RIMW-262).
+        MapPreviewSuite.Definition,
         WarmJoinSuite.Definition,
         // Simulation settings, synced at the join and changed mid-game.
         ModSettingsSuite.Definition,
