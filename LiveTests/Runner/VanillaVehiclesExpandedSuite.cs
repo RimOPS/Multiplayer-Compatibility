@@ -326,8 +326,9 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         var full = await ExtrasAsync(e => (int)e["charges"]! == 2 && (int)e["smoke_cells"]! == 0);
         await PressAsync("smoke");
         await RunFastAsync("smoke charges", 600, new JsonObject { ["count"] = 1 });
-        var one = await ExtrasAsync();
+        // The charge is gone at the order, and the smoke comes some ticks later.
         await RunFastAsync(300);
+        var one = await ExtrasAsync();
         await PressAsync("smoke");
         await RunFastAsync("smoke charges", 600, new JsonObject { ["count"] = 0 });
         var empty = await ExtrasAsync();
