@@ -59,7 +59,8 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
                 ManualDoorAsync),
             new("VVE02", "Client opens and closes a powered garage door with its button; it moves at the same ticks on both peers", PoweredDoorAsync),
             new("VVE03", "Client cannot drive out of a closed garage, and can once the door is open; alike on both peers", DriveOutAsync),
-            new("VVE04", "Client rejoins while one door opens and another is ordered open; both open on both peers", RejoinAsync),
+            new("VVE04", "Client rejoins while one door opens and another is ordered open; both open on both peers",
+                () => WithOrdinaryPauseAsync(RejoinAsync)),
             new("VVE05", "A vehicle brakes without the handbrake's damage; client switches that off, and both games have it off, also after the client joins again",
                 HandbrakeAsync) { NeedsWindow = true },
             new("VVE06", "Client unloads the flamethrower into the tank, loads it from the tank and fires; both peers have the same fuel and shells",
@@ -80,7 +81,7 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         await GarageAsync(g => Closed(g, far) && Orders(g, far) == "");
         await PressAsync("open", far);
         var ordered = await GarageAsync(g => Orders(g, far) == OpenOrder);
-        await RunUntilStoppedAsync("worker job", new JsonObject { ["job"] = OpenJob, ["within"] = 2000 });
+        await RunAndStopAsync("worker job", new JsonObject { ["job"] = OpenJob, ["within"] = 2000 });
         await PressAsync("cancel", far);
         var cancelled = await GarageAsync(g => Orders(g, far) == "" && Closed(g, far));
         // Longer than the walk to the door and its opening take.
@@ -162,8 +163,8 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         await PressAsync("open", manual);
         await PressAsync("open", powered);
         await GarageAsync(g => Left(g, powered, "opens_in") > 0);
-        // At normal speed: the door must still be opening after the pause.
-        await RunForAsync(30, "Normal");
+        // At normal speed: the door must still be opening after the pause, which comes some ticks late here.
+        await RunForAsync(30);
         var before = await GarageAsync(g => Left(g, powered, "opens_in") > 0 && Orders(g, manual) == OpenOrder);
         // See the vehicle-framework suite: a client that leaves with a building selected still draws its buttons.
         await client.RequestAsync("select", "selected", new JsonObject { ["things"] = new JsonArray() }, ct);
@@ -191,10 +192,10 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         var start = await PeersAsync();
         await StartEngineAsync();
         await UseAsync("drive", new JsonObject { ["dx"] = 12 });
-        await RunUntilStoppedAsync("vehicle at", new JsonObject { ["x"] = Coordinates(start)[0] + 5, ["within"] = 2000 });
+        await RunAndStopAsync("vehicle at", new JsonObject { ["x"] = Coordinates(start)[0] + 5, ["within"] = 2000 });
         var (driving, warned) = (await PeersAsync(v => (bool)v["moving"]!), await WarningsAsync());
         await UseAsync("engine");
-        await RunUntilStoppedAsync("vehicle stopped", new JsonObject { ["within"] = 2000 });
+        await RunAndStopAsync("vehicle stopped", new JsonObject { ["within"] = 2000 });
         var (stopped, after) = (await PeersAsync(), await WarningsAsync());
         if (after != warned)
         {
@@ -343,7 +344,7 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         var before = await WreckStateAsync(w => w["wreck"] is not null && w["frame"] is null);
         await PressAsync("restore");
         await WreckStateAsync(w => Joined(w) == RestoreOrder);
-        await RunUntilStoppedAsync("worker job", new JsonObject { ["job"] = RestoreOrder, ["within"] = 2000 });
+        await RunAndStopAsync("worker job", new JsonObject { ["job"] = RestoreOrder, ["within"] = 2000 });
         await PressAsync("cancel restore");
         await WreckStateAsync(w => Joined(w) == "");
         // Longer than the walk and the 300 ticks of work take.
@@ -387,18 +388,16 @@ internal sealed class VanillaVehiclesExpandedSuite : VehicleSuite
         await client.RequestAsync("draft", "draft", new JsonObject { ["pawn"] = "worker", ["drafted"] = false }, ct);
     }
 
-    // At normal speed: the door moves for only two seconds, and the case has to stop within them.
-    private Task UntilMovingAsync(int dx) => RunUntilStoppedAsync("garage moving", new JsonObject { ["dx"] = dx, ["within"] = 2000 });
+    // The door moves for 120 ticks, so it still does after the stop.
+    private Task UntilMovingAsync(int dx) => RunAndStopAsync("garage moving", new JsonObject { ["dx"] = dx, ["within"] = 2000 });
 
     private Task RunFastAsync(int ticks) => RunFastAsync("ticks", ticks + 60, new JsonObject { ["count"] = ticks });
 
-    // By the map's clock: after a fight, such as VVE06, the game holds the map at normal speed, and its own clock runs ahead.
     private Task RunFastAsync(string until, int within, JsonObject? with = null)
     {
         with ??= [];
         with["within"] = within;
-        with["clock"] = "map";
-        return RunUntilStoppedAsync(until, with, "Ultrafast", WaitSeconds);
+        return RunAndStopAsync(until, with, "Ultrafast");
     }
 
     private async Task<int> WarningsAsync() => (int)(await GroupAsync("handbrake"))["warnings"]!;

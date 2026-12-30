@@ -166,7 +166,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await LayOutAsync("helped builders", DirtPath);
         await host.RequestAsync("colonist", "spawned", new JsonObject { ["name"] = Negotiator, ["work"] = new JsonArray("Warden") }, ct);
         await SpawnPowered((CommsConsole, "CommsConsole"));
-        await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = CommsConsole });
+        await RunAndStopAsync("powered", new JsonObject { ["thing"] = CommsConsole });
         await CallAllyAsync();
         await AskForSiteAsync();
         var asked = await WaitRoadsAsync(r => Sites(r).Any(s => s["help_from"] is not null) && IsHelping(r));
@@ -174,9 +174,9 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         var evidence = new JsonObject { ["asked"] = Arr(asked) };
 
         // No caravan works on the site, so what gets done is the ally's work.
-        await RunUntilStoppedAsync("site progress", speed: "Superfast", timeoutSeconds: 900);
+        await RunAndStopAsync("site progress", new JsonObject { ["within"] = 30000 }, timeoutSeconds: 900);
         evidence["helped"] = Arr(await WaitRoadsAsync(r => Sites(r).Any(s => Left(s, "Work") < Cost(s, "Work"))));
-        await RunUntilStoppedAsync("site gone", speed: "Superfast", timeoutSeconds: 900);
+        await UntilSiteGoneAsync();
         var built = await WaitRoadsAsync(r => Sites(r).Count == 0 && Built(r, DirtPath) && !IsHelping(r)
             && Letters(r) == lettersBefore + 1);
         evidence["built"] = Arr(built);
@@ -214,7 +214,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
     private async Task CallAllyAsync()
     {
         await client.RequestAsync("call ally", "ally_called", new JsonObject { ["pawn"] = Negotiator, ["console"] = CommsConsole }, ct);
-        await RunUntilStoppedAsync("comms dialog");
+        await RunAndStopAsync("comms dialog");
         await WaitPlayerAsync(client, "the comms dialog", p => p["comms"] is not null);
     }
 
@@ -245,7 +245,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await host.RequestAsync("name world object", "world_object_named",
             new JsonObject { ["name"] = Site, ["def"] = "RoadConstructionSite" }, ct);
         // The caravan moves on to the second leg by itself.
-        await RunUntilStoppedAsync("site gone", speed: "Superfast", timeoutSeconds: 900);
+        await UntilSiteGoneAsync();
         evidence["built"] = Arr(await WaitRoadsAsync(r => Sites(r).Count == 0 && Legs(r).Count == 0 && Built(r, DirtPath)));
         return evidence;
     }
@@ -255,7 +255,7 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         const string caravan = "day builders";
         // This builder rests at night. From the evening on, the wood lasts into the next morning.
         await LayOutAsync(caravan, wood: Wood, rests: true);
-        await RunUntilStoppedAsync("evening", new JsonObject { ["caravan"] = caravan }, "Ultrafast", timeoutSeconds: 1200);
+        await RunAndStopAsync("evening", new JsonObject { ["caravan"] = caravan, ["within"] = 70000 }, timeoutSeconds: 1200);
         await StartPlanAsync(client, caravan, DirtRoad);
         await ClickNextTileAsync(client, 1);
         await EndPlanAsync(client, "right click");
@@ -462,9 +462,12 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
         await peer.RequestAsync("press", "pressed", new JsonObject { ["world_object"] = worldObject, ["label_key"] = labelKey }, ct);
     }
 
+    // Measured: some 22,200 ticks.
+    private Task UntilSiteGoneAsync() => RunAndStopAsync("site gone", new JsonObject { ["within"] = 60000 }, timeoutSeconds: 900);
+
     private async Task RunTicksAsync(int ticks)
     {
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks }, "Ultrafast", timeoutSeconds: 1200);
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks }, timeoutSeconds: 1200);
     }
 
     // The state both peers must agree on.

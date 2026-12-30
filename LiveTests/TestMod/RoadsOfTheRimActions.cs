@@ -48,15 +48,15 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(EndRoadCooldown));
         StateGroups["roads"] = _ => RoadsState();
         StateGroups["road_player"] = _ => RoadPlayerState();
-        StopConditions["comms dialog"] = _ => () => Find.Maps.Any(m => m.MpComp().mapDialogs.Any());
-        StopConditions["site progress"] = _ => () => (float)Call(CompOf(NamedWorldObject(RoadSiteName), RoadSiteComp), "PercentageDone") > 0f;
-        StopConditions["site gone"] = _ =>
+        ExactConditions["comms dialog"] = _ => () => Find.Maps.Any(m => m.MpComp().mapDialogs.Any());
+        ExactConditions["site progress"] = _ => () => (float)Call(CompOf(NamedWorldObject(RoadSiteName), RoadSiteComp), "PercentageDone") > 0f;
+        ExactConditions["site gone"] = _ =>
         {
             var site = NamedWorldObject(RoadSiteName).ID;
             return () => WorldObjectById(site) == null;
         };
         // One to two hours before "caravan" rests for the night.
-        StopConditions["evening"] = request =>
+        ExactConditions["evening"] = request =>
         {
             var tile = NamedWorldObject(Str(request, "caravan")).Tile;
             return () => CaravanNightRestUtility.LeftNonRestTicksAt(tile) is >= GenDate.TicksPerHour and <= 2 * GenDate.TicksPerHour;

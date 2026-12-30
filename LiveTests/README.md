@@ -10,10 +10,21 @@ fields, its designations, a map's settings), compared on both peers after a wait
 which method ran, which job started or how long a step took: those break when the mod or the game reaches the same
 state another way, and they pass when the state still differs.
 A case that waits for something in the running game and then stops the game does both in one request:
-`RunUntilStoppedAsync` has the game pause itself as soon as the condition holds. Don't poll for the condition and send
-a separate pause after it: with slow requests, what the case waited for can be over by then. For example,
-`await RunUntilStoppedAsync("vehicle at", new JsonObject { ["x"] = 126 });` stops a vehicle on its way. A suite adds
-its own conditions to `StopConditions` in the test mod.
+`RunAndStopAsync`. Don't poll for the condition and send a separate pause after it: with slow requests, what the case
+waited for can be over by then. For example, `await RunAndStopAsync("vehicle at", new JsonObject { ["x"] = 126 });` stops
+a vehicle on its way. A suite adds its own conditions to `ExactConditions` in the test mod.
+
+Which pause a new case uses:
+
+- **The exact pause**, as `RunAndStopAsync` does by itself: both games stop themselves at the same tick, after at most 14
+  ticks more at Ultrafast. Name Superfast (5 ticks) or Normal (none) when the case can't have these, with the reason.
+  Give a wait that can take more than 10,000 ticks a larger `within`.
+- **The ordinary pause**, which goes through the server as a player's does, for a case about pausing, joining, async time
+  or time votes: run the whole case in `WithOrdinaryPauseAsync`.
+
+The harness's README has the rules for the conditions under `RunUntilExactAsync`. The suites that still pause with a
+separate request change with their next update.
+
 A report lists the two setup cases as `<prefix>-join` and `<prefix>-compat`, such as `MT-join`, then the mod's own
 cases by the IDs their ticket gives them, from `MT01`.
 [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what they
@@ -80,5 +91,8 @@ dotnet msbuild LiveTests/livetests.proj -t:Build -p:LiveTestsMods=<your Multipla
 dotnet artifacts/livetests/runner/multiplayer-compat-livetests.dll --suite common-sense --mod "$PWD" \
   --mod <your Multiplayer folder> --test-mod artifacts/livetests/testmod
 ```
+
+A suite that runs with another Multiplayer than the test mod was compiled against still runs, but the runner warns on the
+console and at the top of the report. Build again with that folder before you trust such a run.
 
 To change the harness and these suites together, set `LiveTestsHarnessSource` to a harness checkout.
