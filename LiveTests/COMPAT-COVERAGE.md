@@ -1,8 +1,8 @@
 # Multiplayer Compatibility coverage
 
-Of the 60 most subscribed Workshop items on 2026-12-20, **28** have a dedicated suite.
-Twenty-two exercise gameplay and six check loading only. The other 32 have suite tickets in the backlog.
-The 28 account for 64.4% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
+Of the 60 most subscribed Workshop items on 2026-12-20, **27** have a dedicated suite.
+Twenty-one exercise gameplay and six check loading only. The other 33 have suite tickets in the backlog.
+The 27 account for 63.3% of subscriptions within the top 60. A registered suite can still have failing or blocked cases.
 
 Use `multiplayer-compat-livetests --help` to list suites and `--suite <name>` to run one.
 See [Running it](README.md#running-it) for setup.
@@ -73,7 +73,7 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
 | 33 | [Vanilla Factions Expanded - Pirates](https://steamcommunity.com/sharedfiles/filedetails/?id=2723801948) | 488,112 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Pirates) | `VanillaFactionsPirates.cs` | vfe-pirates | — |
 | 34 | [Vanilla Plants Expanded - More Plants](https://steamcommunity.com/sharedfiles/filedetails/?id=2748889667) | 470,527 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-MorePlants) | `VanillaPlantsMorePlants.cs` | — | Suite RIMW-165 |
 | 35 | [Misc. Training](https://steamcommunity.com/sharedfiles/filedetails/?id=717575199) | 465,964 | yes |  | Workshop | `MiscTraining.cs` | misc-training | Suite RIMW-19, fixed RIMW-41 |
-| 36 | [Vanilla Animals Expanded — Endangered](https://steamcommunity.com/sharedfiles/filedetails/?id=2366589898) | 461,045 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaAnimalsExpanded-Endangered) | `VanillaAnimalsEndangered.cs` | vae-endangered | Suite RIMW-166 |
+| 36 | [Vanilla Animals Expanded — Endangered](https://steamcommunity.com/sharedfiles/filedetails/?id=2366589898) | 461,045 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaAnimalsExpanded-Endangered) | `VanillaAnimalsEndangered.cs` | — | Suite RIMW-166 |
 | 37 | [Blueprints](https://steamcommunity.com/sharedfiles/filedetails/?id=708455313) | 452,182 | no |  | [GitHub](https://github.com/fluffy-mods/Blueprints) | `Blueprints.cs` | — | Suite RIMW-167 |
 | 38 | [RunAndGun](https://steamcommunity.com/sharedfiles/filedetails/?id=1204108550) | 451,726 | no |  | [GitHub](https://github.com/rheirman/RunAndGun) | `RunandGun.cs` | — | Suite RIMW-168 |
 | 39 | [Alpha Animals](https://steamcommunity.com/sharedfiles/filedetails/?id=1541721856) | 433,182 | yes |  | [GitHub](https://github.com/juanosarg/AlphaAnimals) | `AlphaAnimals.cs` | — | Suite RIMW-169 |
@@ -146,13 +146,6 @@ A suite ticket beside a dash means the suite is planned. Load-only suites check 
   and inspirations it gives, two of its settings (all fourteen sync the same way), teaching, venting to a friend and
   building side by side. The mod's gatherings and memories of events have no case: the game starts them by itself in the tick.
   Both game windows must be visible for it.
-- `vae-endangered` (RIMW-166) covers the button that releases an animal to the wild: confirmed, canceled, by both
-  players at once or one after the other, through a join, with the animal gone or dead by the answer, and with the
-  mod's option for all animals on for the client only. It also covers the framework's options for animal behaviours,
-  changed during the game or different at the join; of these only digging acts on this mod's animals. The pangolin
-  that eats ants, the penguin that digs up fish and the animals that pass by act by themselves, and guard the mod, not
-  a line of the patch. The runner downloads the mod from the Workshop. Releasing an animal from a pocket map has no
-  case.
 - `common-sense-rpg-inventory` tests the unload controls with both mods active. In `mod-settings` (RIMW-31),
   Common Sense's SET10a and SET10b are blocked because the test meals already stay apart in vanilla.
 - Both game windows must be visible for the GUI cases in `vanilla-furniture-expanded`, `vanilla-hair-expanded`,
@@ -202,8 +195,6 @@ including the Smarter Construction cache fix (`ebee5cc`) and the Performance Opt
 | common-sense-rpg-inventory | Looking at a pawn's gear changed only the looking player's game: drawing a gear row asks Common Sense for the item's checker, which created the comp and set its "was in inventory" flag on that peer alone. In the interface compat now hands Common Sense a detached checker, and a synced change resolves it to the real comp on every peer; loading a save still creates the real one. CSRPG02 fails without it. CSRPG05–07 cover cancelling the unload of an overloaded colonist, which drops the item | `4db40fc` |
 | vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 | misc-training | Repair changed the shooting range and its home-area cell on one peer. Auto-rearm also changed locally. The current cases are MT01 and MT02. | RIMW-41 (`7cfcf7c`) |
-| vae-endangered | Confirming that an animal is released after it had left the map or died logged an error in both games: in multiplayer the game goes on while the mod asks, and the mod counts on an animal on a map. Now nothing happens. VAEE05 and VAEE06 cover it | RIMW-166 |
-| vae-endangered | Fourteen of Vanilla Expanded Framework's options for animal behaviours came from each player's own settings, so a client who switched digging off desynced the games when a penguin dug up fish. They now belong to the game, for every mod that uses these behaviours. The buttons that stop an animal's digging, gas or corpse decay are synced too. Their cases VAEE14 to VAEE17 need Odyssey and have never run with it. VAEE12 and VAEE13 cover the options | RIMW-166 |
 | replace-stuff | The replace designator lost the chosen material. Fog checks depended on the viewed map and local toggle. Bridge cancellation read the local selection. A join could lose shelf storage settings. | RIMW-94 through RIMW-98 (`c6c74c8`) |
 
 ## Adding a suite
