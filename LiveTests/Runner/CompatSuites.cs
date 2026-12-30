@@ -41,6 +41,7 @@ internal static partial class Suites
         QualityBuilderSuite.Definition,
         VfeSettlersSuite.Definition,
         VfePiratesSuite.Definition,
+        VpeMorePlantsSuite.Definition,
         Insectoids2Suite.Definition,
         TheGeneratorSuite.Definition,
         VpeMushroomsSuite.Definition,
