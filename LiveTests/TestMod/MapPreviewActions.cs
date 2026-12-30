@@ -62,7 +62,7 @@ public static partial class Actions
         public int Tile;
         // The tile of the preview that was under way when the game began to generate the map.
         public int? DuringPreviewOf;
-        // How long the mod held the game back for that preview.
+        // How long the mod held the game back for that preview, in milliseconds like the times.
         public long Waited;
         public long From;
         public long? To;
@@ -129,8 +129,8 @@ public static partial class Actions
         }
     }
 
-    // On the mod's thread, which by now has marked itself as generating. A preview takes 30 to 100 ms, so without this it
-    // would be chance whether one is under way when the caravan arrives.
+    // On the mod's thread, which by now has marked itself as generating. A preview usually takes well under a
+    // second, so without this it would be chance whether one is under way when the caravan arrives.
     private static void HoldPreview()
     {
         MapBegun.Wait(PreviewWaitSeconds * 1000);

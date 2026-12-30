@@ -146,6 +146,12 @@ internal sealed class MapPreviewSuite : CompatSuite
         }
 
         evidence["maps"] = Arr(await WaitState(new JsonObject { ["all_maps"] = true }, s => s["all_maps"]!.AsObject().Count == 2));
+        // Checked after the maps, so that a map that differs is reported as such.
+        if ((long)MapOfSite(own[1])!["waited"]! == 0)
+        {
+            throw new CaseFailure("Map Preview did not hold the client's map back until its preview was finished", evidence);
+        }
+
         evidence["after"] = await RunOnAsync();
         return evidence;
     }

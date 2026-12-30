@@ -164,12 +164,6 @@ with a suite already in place.
 genetron maintenance slider. These cases and the Factory and Pirates cases have reproduced one-sided
 changes when the corresponding sync was removed.
 
-`map-preview` (RIMW-28) has the client select ten world tiles while the colony runs at speed 3 (MPV01), and while a
-caravan arrives and both games generate its site's map (MPV02). [Map Preview](https://steamcommunity.com/sharedfiles/filedetails/?id=2800857642)
-has no compat patch, and both cases pass without one: Multiplayer ignores the pause that a preview asks for, and the mod
-lets a preview finish before a real map begins. With those two guards removed, MPV01 and MPV02 fail. MPV02 holds the
-first preview until the real map begins, as a preview takes under 0.1 seconds. Rerolled map seeds are RIMW-262.
-
 ## What the suites found
 
 ### Open findings
