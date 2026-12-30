@@ -95,7 +95,10 @@ namespace Multiplayer.Compat
             foreach (var option in ((Dialog_NodeTree)window).curNode.options)
             {
                 var closure = option.action?.Target;
-                if (closure?.GetType() != _closureType) continue;
+                if (closure?.GetType() != _closureType)
+                {
+                    continue;
+                }
 
                 option.action = option.action.Method.Name == _payName
                     ? Pay(_parms(closure), _fee(closure))
