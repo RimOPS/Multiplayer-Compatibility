@@ -441,6 +441,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected async Task<JsonObject> RunUntilStateAsync(JsonObject state, Func<JsonObject, bool> condition, int timeoutSeconds = 120)
     {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        var looks = new Looks();
         await host.InvokeAsync("resume", ct);
         try
         {
@@ -457,7 +458,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
                     throw new CaseFailure("The host's state did not reach the condition: " + report.ToJsonString());
                 }
 
-                await Task.Delay(500, ct);
+                await looks.NextAsync(ct);
             }
         }
         finally
@@ -558,6 +559,18 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     }
 
     /// <summary>
+    /// Waits until both games have run every command that the host has run by now. The host answers a request such as a
+    /// layout or a new map once it has run it itself, and the client runs it a moment later: until then the client still has
+    /// what the case before left, and must not be asked to do something with the new things.
+    /// </summary>
+    protected async Task BothHaveAsync(int timeoutSeconds = 60)
+    {
+        // A command runs at the same timer in every game, also in a paused one, and the timer stands still in a long event.
+        var ran = (int)(await host.SnapshotAsync(ct))["timer"]!;
+        await WaitPair(p => p.All(v => (int)v["timer"]! > ran), timeoutSeconds);
+    }
+
+    /// <summary>
     /// Waits until both peers are healthy and report the same state groups (the harness's state action; null for
     /// none) and the same reads, and the condition holds on the host's report. A difference that outlasts the
     /// timeout fails with each entry that differs. Returns the host's report, then the client's.
@@ -566,6 +579,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         Func<JsonObject, bool>? condition = null, int timeoutSeconds = 30)
     {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        var looks = new Looks();
         while (true)
         {
             await WaitPair(timeoutSeconds: timeoutSeconds);
@@ -600,7 +614,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
                 throw new CaseFailure("Peers did not agree: " + last);
             }
 
-            await Task.Delay(500, ct);
+            await looks.NextAsync(ct);
         }
     }
 
@@ -637,6 +651,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         int timeoutSeconds = 60, bool allowRunning = false)
     {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        var looks = new Looks();
         var request = new JsonObject
         {
             ["count"] = new JsonArray((count ?? []).Select(c => (JsonNode)c).ToArray()),
@@ -658,7 +673,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
                 last = "condition not met: " + Summary(pair[0]);
             if (DateTime.UtcNow >= deadline)
                 throw new TimeoutException("Peers did not converge: " + last);
-            await Task.Delay(500, ct);
+            await looks.NextAsync(ct);
         }
     }
 

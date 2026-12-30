@@ -149,6 +149,7 @@ internal sealed class AllowToolSuite : CompatSuite
                 Item("far steel", "Steel", SiteDistance, forbidden: true),
                 Item("far wood", "WoodLog", SiteDistance + 2, forbidden: false)),
         }, ct);
+        await BothHaveAsync();
         await LookAtAsync(client, -SiteDistance);
         await LookAtAsync(host, SiteDistance);
         await Select(host, "far wood");
@@ -227,6 +228,7 @@ internal sealed class AllowToolSuite : CompatSuite
         }, ct);
         await SpawnPawn(Prey, "Hare", downed: true);
         await host.RequestAsync("teleport", "teleported", new JsonObject { ["thing"] = Prey, ["dx"] = 4, ["dz"] = 0 }, ct);
+        await BothHaveAsync();
         await client.RequestAsync("draft", "draft", new JsonObject { ["pawn"] = Hunter, ["drafted"] = true }, ct);
         await WaitPeersAsync(null, [(Hunter, "drafter.Drafted")], r => ReadValue(r, Hunter, "drafter.Drafted") == "True");
 
@@ -266,6 +268,7 @@ internal sealed class AllowToolSuite : CompatSuite
         layout["dx"] = -(RockWidth / 2);
         layout["dz"] = 20;
         await host.RequestAsync("rock layout", "rock_layout", layout, ct);
+        await BothHaveAsync();
         var orders = new JsonObject { ["mine_orders"] = true };
         await WaitPeersAsync(orders, [], r => MineOrders(r).Count == 0);
 
@@ -339,6 +342,7 @@ internal sealed class AllowToolSuite : CompatSuite
                 Item(_unstorable[0], "Cloth", -SiteDistance + 4, forbidden: true),
                 Item(_unstorable[1], "Silver", -SiteDistance + 6, forbidden: true)),
         }, ct);
+        await BothHaveAsync();
         await OrderAsync(HaulUrgentlyTool, _unstorable[0]);
         await WaitPeersAsync(Marks(_unstorable), [], r => IsMarked(r, _unstorable[0]));
         var evidence = new JsonObject { ["ordered"] = await WaitAlertAsync(_unstorable[0]) };
@@ -358,6 +362,7 @@ internal sealed class AllowToolSuite : CompatSuite
             new JsonObject { ["name"] = Friend, ["near"] = Hauler, ["work"] = "Hauling" }, ct);
         await host.RequestAsync("injure", "injured",
             new JsonObject { ["pawn"] = Friend, ["hediff"] = "Cut", ["severity"] = 1, ["downed"] = true }, ct);
+        await BothHaveAsync();
         await WaitPeersAsync(Marks([Friend]), []);
         var marked = await WhileHoldingAsync(client, "Shift", async () =>
         {
@@ -386,6 +391,7 @@ internal sealed class AllowToolSuite : CompatSuite
         {
             ["names"] = new JsonArray(plants.Select(p => (JsonNode)p).ToArray()), ["def"] = def, ["dx"] = -4, ["dz"] = -12,
         }, ct);
+        await BothHaveAsync();
         await WaitPeersAsync(Marks(plants), []);
         var marked = await WhileHoldingAsync(host, modifier, async () =>
         {
@@ -423,6 +429,7 @@ internal sealed class AllowToolSuite : CompatSuite
         await host.RequestAsync("name hauler", "hauler_named", new JsonObject { ["name"] = Hauler }, ct);
         await host.RequestAsync("haul layout", "haul_layout",
             new JsonObject { ["hauler"] = Hauler, ["items"] = new JsonArray(items) }, ct);
+        await BothHaveAsync();
         await SetWorkAsync("Hauling", 0);
         await SetWorkAsync("HaulingUrgent", 1);
     }
@@ -467,6 +474,7 @@ internal sealed class AllowToolSuite : CompatSuite
                         alerts);
                 }
 
+                // Not the shared schedule: every look is a new search of the alert.
                 await Task.Delay(500, ct);
             }
         }

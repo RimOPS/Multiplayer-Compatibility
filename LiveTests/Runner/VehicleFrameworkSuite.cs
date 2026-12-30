@@ -139,6 +139,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await LayOutAsync(new JsonObject { ["items"] = new JsonArray(Stack("fuel", Fuel, 75, 5, 3)), ["work"] = Hauling });
         // The host only looks at the vehicle. Its fuel gauge, first drawn with the old target, must not write that back.
         await host.RequestAsync("use vehicle", "vehicle_used", new JsonObject { ["do"] = "select" }, ct);
+        // Time for the gauge to be drawn, not a wait for a result.
         await Task.Delay(500, ct);
         await UseAsync("fuel target", new JsonObject { ["value"] = 0.5 });
         var set = await PeersAsync(v => (double)v["fuel_target"]! == 0.5 && (double)v["fuel"]! == 0);
@@ -1081,6 +1082,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
                     throw new CaseFailure($"The camp is still there for the {peer.Role}");
                 }
 
+                // Not the shared schedule: the tries are counted, and each one is a new request to look at the colony.
                 await Task.Delay(500, ct);
             }
         }

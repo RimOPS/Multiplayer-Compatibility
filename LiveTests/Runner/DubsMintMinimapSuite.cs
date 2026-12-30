@@ -130,6 +130,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
     {
         await LayOutAsync();
         await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = MapB }, ct, 180);
+        await BothHaveAsync(180);
         await client.RequestAsync("view", "view_requested", new JsonObject { ["map"] = MapB }, ct);
         await WaitPair(p => (string?)p[1]["view"] == "map" && (int?)p[1]["current_map"] != (int?)p[0]["current_map"]);
         await MinimapsAsync(c => (bool)c["open"]!);
@@ -160,6 +161,7 @@ internal sealed class DubsMintMinimapSuite : CompatSuite
     {
         await host.InvokeAsync("pause", ct);
         await host.RequestAsync("minimap layout", "minimap_layout", new JsonObject { ["shooter"] = shooter }, ct);
+        await BothHaveAsync();
         await PingsAsync(0);
     }
 

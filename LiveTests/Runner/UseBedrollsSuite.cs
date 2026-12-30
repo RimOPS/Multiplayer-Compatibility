@@ -115,6 +115,7 @@ internal sealed class UseBedrollsSuite : CompatSuite
         try
         {
             await GiveMinifiedAsync(Sleeper, "Bedroll");
+            await BothHaveAsync();
             var carried = await WaitPeersAsync(null, [(Sleeper, Inventory)]);
             await SetAsync(Sleeper, "needs.rest.CurLevel", "0.05");
             var state = new JsonObject { ["components"] = new JsonArray(PlacedBeds), ["jobs"] = new JsonArray(Sleeper) };
