@@ -17,11 +17,13 @@ public static partial class Actions
 {
     private const string TradeZoneLabel = "Live trade stockpile";
 
-    // East of the map's centre, where the harness spawns things, and the drop spot as far to the west.
-    private const int TradeZoneDistance = 14;
+    // East of the map's centre, where the harness spawns things. Traders and visitors stay within 15 cells of a colonist or a
+    // building, wander a little, and drop goods where they stand: any nearer, that can be in the stockpile, with no haul.
+    private const int TradeZoneDistance = 45;
 
     private const int TradeZoneSize = 5;
 
+    // To the west of the centre.
     private const int DropSpotDistance = 20;
 
     private static void RegisterTradeLayout()
