@@ -10,7 +10,7 @@ namespace Multiplayer.Compat
     [MpCompatFor("VanillaExpanded.VPlantsEMore")]
     internal class VanillaPlantsMorePlants
     {
-        private static AccessTools.FieldRef<int>[] nextColorFields;
+        private static AccessTools.FieldRef<int>[] _nextColorFields;
 
         public VanillaPlantsMorePlants(ModContentPack mod)
         {
@@ -24,7 +24,7 @@ namespace Multiplayer.Compat
 
             // The mod counts each kind's zone colors since RimWorld started, so a player who joins would get other colors than
             // the host. Multiplayer resets the game's own counters on every load, but doesn't know about these.
-            nextColorFields = new[] { "Aquatic", "Sandy", "FlowerGarden" }
+            _nextColorFields = new[] { "Aquatic", "Sandy", "FlowerGarden" }
                 .Select(kind => AccessTools.StaticFieldRefAccess<int>(AccessTools.DeclaredField(
                     $"VanillaPlantsExpandedMorePlants.Zone_Growing{kind}:next{kind}ZoneColorIndex")))
                 .ToArray();
@@ -34,8 +34,10 @@ namespace Multiplayer.Compat
 
         private static void ResetZoneColors()
         {
-            foreach (var nextColor in nextColorFields)
+            foreach (var nextColor in _nextColorFields)
+            {
                 nextColor() = 0;
+            }
         }
     }
 }
