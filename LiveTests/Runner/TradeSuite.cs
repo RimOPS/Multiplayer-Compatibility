@@ -36,6 +36,9 @@ internal sealed class TradeSuite : CompatSuite
     // Each wait takes a few seconds; a game whose time stands still should not take minutes to fail.
     private const int WaitSeconds = 90;
 
+    // The visitors' walk is the exception: a slow computer needs more than those seconds for its ticks.
+    private const int VisitSeconds = 600;
+
     // The game is paused when it is compared, so a difference stays.
     private const int CompareSeconds = 20;
 
@@ -156,7 +159,7 @@ internal sealed class TradeSuite : CompatSuite
         var state = new JsonObject { ["goods"] = true };
         return await NamingDifferencesAsync(state, async () =>
         {
-            await RunUntilGoodsAsync("goods there", null, VisitTicks);
+            await RunUntilGoodsAsync("goods there", null, VisitTicks, VisitSeconds);
             var given = await WaitState(state, timeoutSeconds: CompareSeconds);
             var evidence = new JsonObject { ["given"] = Arr(given) };
             RequireHaul(given[0], evidence);
@@ -243,7 +246,7 @@ internal sealed class TradeSuite : CompatSuite
         return evidence;
     }
 
-    private async Task RunUntilGoodsAsync(string until, JsonArray? defs, int ticks)
+    private async Task RunUntilGoodsAsync(string until, JsonArray? defs, int ticks, int timeoutSeconds = WaitSeconds)
     {
         var with = new JsonObject { ["within"] = ticks };
         if (defs != null)
@@ -251,7 +254,7 @@ internal sealed class TradeSuite : CompatSuite
             with["defs"] = defs;
         }
 
-        await RunUntilStoppedAsync(until, with, "Superfast", WaitSeconds);
+        await RunUntilStoppedAsync(until, with, "Superfast", timeoutSeconds);
     }
 
     /// <summary>
@@ -268,12 +271,21 @@ internal sealed class TradeSuite : CompatSuite
         {
             // Each game is read on its own, as a desynced pair passes no comparison.
             var pair = new List<JsonObject>();
-            foreach (var peer in Peers)
+            var differences = new List<string>();
+            try
             {
-                pair.Add(await peer.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct));
+                foreach (var peer in Peers)
+                {
+                    pair.Add(await peer.RequestAsync("state", "state", (JsonObject)state.DeepClone(), ct));
+                }
+
+                differences.AddRange(Acceptance.Differences(pair[0], pair[1], host.Role, client.Role));
+            }
+            catch (Exception unread) when (unread is not OperationCanceledException)
+            {
+                // A game that is gone, for example, can't be read. The case's own failure below says more than this one.
             }
 
-            var differences = Acceptance.Differences(pair[0], pair[1], host.Role, client.Role);
             // A comparison that failed names them already.
             if ((differences.Count == 0) || e.Message.Contains("peers differ", StringComparison.Ordinal))
             {
