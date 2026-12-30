@@ -11,6 +11,10 @@ together with a Multiplayer change that is not released yet, and a run against t
 
 `LiveTests/README.md` has the commands and options; this skill adds which Multiplayer to use and when to build it.
 
+**Don't change `LiveTests/COMPAT-COVERAGE.md` in the pull request of a suite or a fix.** It is a snapshot of the last run
+of all suites, and changes only with a full run for a release. The ongoing coverage is in the Multica document "Live-test
+coverage: Multiplayer-Compatibility".
+
 ## 1. Choose the Multiplayer
 
 - **Find the checkout.** You may already know where it is, from memory, project notes or a folder next to this repo
