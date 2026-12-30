@@ -41,6 +41,7 @@ internal static partial class Suites
         VfePiratesSuite.Definition,
         Insectoids2Suite.Definition,
         TheGeneratorSuite.Definition,
+        VpeMushroomsSuite.Definition,
         LoadOnlySuite.Define("designator-shapes", "Designator Shapes; its undo history is per player", "DS",
             new("merthsoft.designatorshapes", "Designator Shapes", "https://github.com/merthsoft/designator-shapes")),
         // Mods of the player's default list that compat patches, with cases from the December 2026 code audit.

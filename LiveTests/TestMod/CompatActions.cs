@@ -32,6 +32,7 @@ public static partial class Actions
         RegisterHauling();
         RegisterAllowTool();
         RegisterFarming();
+        StateGroups["mushrooms"] = MushroomZones;
         RegisterPower();
         RegisterTraits();
         RegisterMinimap();
