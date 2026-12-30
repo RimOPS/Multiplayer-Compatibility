@@ -238,6 +238,8 @@ internal sealed class SmartMedicineSuite : CompatSuite
     {
         await host.RequestAsync("injure", "injured",
             new JsonObject { ["pawn"] = pawn, ["hediff"] = "Cut", ["severity"] = 6, ["downed"] = downed }, ct);
+        // The inspection doesn't compare wounds, and the client opens the wound's menu next.
+        await BothHaveAsync();
         await WaitInspect();
     }
 

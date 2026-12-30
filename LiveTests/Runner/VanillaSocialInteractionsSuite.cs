@@ -140,6 +140,8 @@ internal sealed class VanillaSocialInteractionsSuite : CompatSuite
         await RunAsync(3 * MoodTicks);
         var good = await StateAsync("reputation", r => (double?)r["average"] > 10);
         await host.RequestAsync("expire reputation", "reputation_expired", [], ct);
+        // Else the client asks for the reputation before it has expired there, and the case shows nothing.
+        await BothHaveAsync();
         await client.RequestAsync("watch prisoner", "prisoner_watched", [], ct);
         await Until(async () => (int)(await client.RequestAsync("state", "state", new JsonObject { ["reputation_asked"] = true }, ct))["reputation_asked"]! > 0,
             20, "The client's needs tab did not show what the prisoner thinks of their reputation");
