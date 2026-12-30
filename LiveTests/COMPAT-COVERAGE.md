@@ -169,6 +169,14 @@ with a suite already in place.
 genetron maintenance slider. These cases and the Factory and Pirates cases have reproduced one-sided
 changes when the corresponding sync was removed.
 
+`trade` (RIMW-32) covers four mods that change what follows a trade:
+[Just Put It Over There](https://steamcommunity.com/sharedfiles/filedetails/?id=2856471776),
+[Social Experience from Trade](https://steamcommunity.com/sharedfiles/filedetails/?id=3400608063),
+[Better Traders](https://steamcommunity.com/sharedfiles/filedetails/?id=2012774042) and
+[Trade Ships Drop Spot](https://steamcommunity.com/sharedfiles/filedetails/?id=1969732297). The client buys from a caravan
+(TR01) and from a ship (TR02), and visitors leave a gift (TR03). Compared are who hauls what and where it ends up, the
+negotiator's Social XP and the trader's goods and silver. All three cases pass; only the last mod has a compat patch.
+
 ## What the suites found
 
 ### Open findings

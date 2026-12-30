@@ -63,6 +63,8 @@ internal static partial class Suites
         TwoColoniesSuite.Definition,
         // Search and Rescue's triage, and a mid-game join while it runs (RIMW-139).
         SearchAndRescueSuite.Definition,
+        // What follows a trade or a gift: four mods of the default list (RIMW-32).
+        TradeSuite.Definition,
         // A player's whole mod list rather than one mod.
         DefaultModsSuite.Definition,
     ]);

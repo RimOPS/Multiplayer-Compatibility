@@ -132,14 +132,6 @@ internal sealed class WarmJoinSuite : CompatSuite
         return evidence;
     }
 
-    // A named thing's cell in an inspect, from its saved XML.
-    private static (int X, int Z)? Pos(JsonNode? inspected, string name)
-    {
-        var saved = (string?)inspected?["things"]?[name]?["saved"];
-        var match = saved == null ? null : System.Text.RegularExpressions.Regex.Match(saved, @"<pos>\((-?\d+), -?\d+, (-?\d+)\)</pos>");
-        return match is { Success: true } ? (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value)) : null;
-    }
-
     // Three join points from the seed, in the day's middle, at least 5000 ticks apart.
     private static List<int> Points(int start)
     {
