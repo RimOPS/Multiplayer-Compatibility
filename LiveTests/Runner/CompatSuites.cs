@@ -62,6 +62,8 @@ internal static partial class Suites
         TwoColoniesSuite.Definition,
         // Search and Rescue's triage, and a mid-game join while it runs (RIMW-139).
         SearchAndRescueSuite.Definition,
+        // Maps made during the game (RIMW-29). Its settings are in the mod-settings suite.
+        GeologicalLandformsSuite.Definition,
         // A player's whole mod list rather than one mod.
         DefaultModsSuite.Definition,
     ]);

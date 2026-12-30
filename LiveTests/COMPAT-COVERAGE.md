@@ -164,6 +164,11 @@ with a suite already in place.
 genetron maintenance slider. These cases and the Factory and Pirates cases have reproduced one-sided
 changes when the corresponding sync was removed.
 
+`geological-landforms` (RIMW-29) makes two maps during a game, on tiles with a landform of
+[Geological Landforms](https://steamcommunity.com/sharedfiles/filedetails/?id=2773943594), and compares their terrain,
+roofs, things and pawns: a valley with a river while the client views the home map (GL01), and a cliff where a trader
+caravan and three raids then walk in (GL02). Both cases pass. The mod's settings are in `mod-settings`.
+
 ## What the suites found
 
 ### Open findings
