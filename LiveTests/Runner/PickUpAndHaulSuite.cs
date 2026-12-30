@@ -271,6 +271,7 @@ internal sealed class PickUpAndHaulSuite : CompatSuite
                 ["name"] = i.Name, ["def"] = i.Def, ["kind"] = i.Kind, ["count"] = i.Count, ["dx"] = i.Dx, ["dz"] = i.Dz,
             }).ToArray()),
         }, ct);
+        await BothHaveAsync();
         await WaitPeersAsync(HaulingRequest(), []);
     }
 
