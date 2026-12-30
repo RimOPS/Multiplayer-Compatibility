@@ -330,6 +330,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected async Task<JsonNode> ClearAroundAsync(string around, int radius)
     {
         await host.RequestAsync("clear", "cleared", new JsonObject { ["around"] = around, ["radius"] = radius }, ct);
+        await BothHaveAsync();
         return Arr(await WaitInspect());
     }
 

@@ -544,6 +544,7 @@ internal sealed class CommonSenseRpgInventorySuite : CompatSuite
                     ["def"] = "Steel",
                     ["count"] = 150,
                 }, ct);
+                await BothHaveAsync();
                 return new JsonObject
                 {
                     ["given"] = given.DeepClone(),
