@@ -210,6 +210,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
         await StartAsync();
         await UseSettingsAsync(client, ModId, [(setting, false)]);
         await host.RequestAsync("muffalo layout", "muffalo_layout", [], ct);
+        await BothHaveAsync();
         var before = await StateAsync("muffalo");
         // It looks for chemshine every 250 ticks.
         await RunAsync(1_500);
@@ -232,7 +233,8 @@ internal sealed class VfeSettlersSuite : CompatSuite
         await host.RequestAsync("make bounty", "bounty_made", [], ct);
         var bounty = await StateAsync("bounties", b => b["sites"]!.AsArray().Count == 1);
         await host.RequestAsync("wanted layout", "wanted_layout", new JsonObject { ["at_site"] = true }, ct);
-        await WaitPair();
+        // The client looks the site up in its own game.
+        await BothHaveAsync();
         await client.RequestAsync("name world object", "world_object_named", new JsonObject { ["name"] = Site, ["def"] = "Site" }, ct);
         await WaitPair();
         var sent = await SendCaravan(client, Caravan, Site, "AttackSettlement");
@@ -363,6 +365,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
     {
         await StartAsync();
         await host.RequestAsync("wanted layout", "wanted_layout", layout, ct);
+        await BothHaveAsync();
         return await StateAsync("turn_in", condition);
     }
 

@@ -339,6 +339,7 @@ internal sealed class VanillaBrewingExpandedSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         var list = things.Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["def"] = t.Def, ["dx"] = t.Dx, ["quality"] = t.Quality });
         await host.RequestAsync("brewing layout", "brewing_layout", new JsonObject { ["things"] = new JsonArray(list.ToArray()) }, ct);
+        await BothHaveAsync();
         await DrinkerAsync();
     }
 
