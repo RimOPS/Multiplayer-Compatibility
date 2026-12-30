@@ -158,7 +158,9 @@ namespace Multiplayer.Compat
 
             // Stop or allow what an animal does by itself, once it is trained to obey (Odyssey): digging, gas, corpse decay.
             foreach (var comp in new[] { "CompDigWhenHungry", "CompDigPeriodically", "CompGasProducer", "CompCorpseDecayer" })
+            {
                 MpCompat.RegisterLambdaMethod("VEF.AnimalBehaviours." + comp, "CompGetGizmosExtra", 0, 1);
+            }
 
             // Read in the tick, from each player's own settings. Some do more than their name says: hovering is what a step
             // costs, the particles are gas and filth on the map, and an animal that changes its graphic by the terrain also
