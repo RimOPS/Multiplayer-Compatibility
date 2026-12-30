@@ -36,6 +36,7 @@ public static partial class Actions
         RegisterTraits();
         RegisterMinimap();
         RegisterVehicles();
+        RegisterGarages();
         RegisterRoads();
         RegisterProcessors();
         RegisterBrewing();

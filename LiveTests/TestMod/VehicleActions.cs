@@ -37,6 +37,9 @@ public static partial class Actions
     // Where this peer drags the fuel gauge's target on the next draw of the gauge.
     private static float? fuelTargetToDrag;
 
+    // The vehicle of the last layout that this peer has finished.
+    private static int? laidOut;
+
     private static void RegisterVehicles()
     {
         var pawn = AccessTools.TypeByName("Vehicles.VehiclePawn");
@@ -48,10 +51,12 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(VehicleLayout));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(HitVehicle));
         StateGroups["vehicle"] = _ => VehicleState();
+        StateGroups["vehicle_laid_out"] = _ => laidOut;
         StateGroups["vehicle_windows"] = _ => VehicleWindowState();
         RegisterVehicleWorld();
         RegisterVehicleWaits();
         RegisterVehicleCosts();
+        RegisterVehiclePaths();
         StopConditions["vehicle at"] = request =>
         {
             var x = Int(request, "x", 0);
@@ -99,6 +104,7 @@ public static partial class Actions
         var layout = json.RootElement;
         var map = Find.Maps.First();
 
+        laidOut = null;
         stopWhen = null;
         worldCostLog = null;
         // An earlier case that failed may have left a window's session behind, or a caravan that is still forming.
@@ -147,6 +153,7 @@ public static partial class Actions
             .Invoke(null, [vehicleDef, Faction.OfPlayer]);
         GenSpawn.Spawn(vehicle, center, map, Rot4.North);
         Named.ids[Vehicle] = vehicle.thingIDNumber;
+        ResetVehiclePaths(vehicle);
 
         for (var i = 0; i < Crew.Length; i++)
         {
@@ -219,6 +226,7 @@ public static partial class Actions
             worker.drafter.Drafted = false;
         }
 
+        laidOut = vehicle.thingIDNumber;
         Emit("vehicle_layout", new { id = vehicle.thingIDNumber, cell = center.ToString() });
     }
 
@@ -705,6 +713,12 @@ public static partial class Actions
     // Where the vehicle is and what it does, what is in it, and where its crew and the layout's items are.
     private static object VehicleState()
     {
+        // A peer that has yet to carry out the first layout reports none. The other peer has one, so the runner asks again.
+        if (!Named.ids.ContainsKey(Vehicle))
+        {
+            return null;
+        }
+
         var vehicle = (Pawn)NamedThing(Vehicle);
         // A boat has none.
         var turret = ReadPath(vehicle, "CompVehicleTurrets") == null ? null : Turret(vehicle);
