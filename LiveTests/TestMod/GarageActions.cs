@@ -206,13 +206,13 @@ public static partial class Actions
         switch (action)
         {
             case "open":
-                PressKey(DoorAt(Int(request, "dx", 0)), "VVE_Open");
+                PressTranslated(DoorAt(Int(request, "dx", 0)), "VVE_Open");
                 break;
             case "close":
-                PressKey(DoorAt(Int(request, "dx", 0)), "VVE_Close");
+                PressTranslated(DoorAt(Int(request, "dx", 0)), "VVE_Close");
                 break;
             case "cancel":
-                PressKey(DoorAt(Int(request, "dx", 0)), "Cancel");
+                PressTranslated(DoorAt(Int(request, "dx", 0)), "Cancel");
                 break;
             case "unload turret":
                 PressTurretPart(0);
@@ -230,10 +230,10 @@ public static partial class Actions
                 SmokeButton().RightClickFloatMenuOptions.Single().action();
                 break;
             case "restore":
-                PressKey(NamedThing(Wreck), "VVE_RestoreWreck");
+                PressTranslated(NamedThing(Wreck), "VVE_RestoreWreck");
                 break;
             case "cancel restore":
-                PressKey(NamedThing(Wreck), "Cancel");
+                PressTranslated(NamedThing(Wreck), "Cancel");
                 break;
             case "cancel frame":
                 new Designator_Cancel().DesignateThing(RestoredFrame());
@@ -245,7 +245,7 @@ public static partial class Actions
         Emit("garage_used", new { action });
     }
 
-    private static void PressKey(Thing thing, string key) => PressText(thing, key.Translate());
+    private static void PressTranslated(Thing thing, string key) => PressText(thing, key.Translate());
 
     private static void PressText(Thing thing, string label)
     {
