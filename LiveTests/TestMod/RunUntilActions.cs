@@ -38,6 +38,12 @@ public static partial class Actions
             var name = Str(request, "thing");
             return () => NamedThing(name) is not { Spawned: true };
         };
+        StopConditions["powered"] = request =>
+        {
+            var power = NamedThing(Str(request, "thing")).TryGetComp<CompPowerTrader>();
+            Require(power != null, "The thing uses no power");
+            return () => power.PowerOn;
+        };
     }
 
     /// <summary>
