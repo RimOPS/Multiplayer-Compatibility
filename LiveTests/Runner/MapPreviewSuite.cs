@@ -174,6 +174,7 @@ internal sealed class MapPreviewSuite : CompatSuite
     private async Task WaitBrowsedAsync()
     {
         var deadline = DateTime.UtcNow.AddSeconds((Tiles * 30) + 60);
+        var looks = new Looks();
         while ((bool)(await OwnAsync(client))["browsing"]!)
         {
             if (DateTime.UtcNow >= deadline)
@@ -182,7 +183,7 @@ internal sealed class MapPreviewSuite : CompatSuite
             }
 
             await WaitPair();
-            await Task.Delay(500, ct);
+            await looks.NextAsync(ct);
         }
     }
 
