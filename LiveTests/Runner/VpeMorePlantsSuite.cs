@@ -227,6 +227,8 @@ internal sealed class VpeMorePlantsSuite : CompatSuite
     {
         await StartAsync();
         await host.RequestAsync("zone ground", "zone_ground", [], ct);
+        // Without a zone from the case before, the state is the same as before the request.
+        await BothHaveAsync();
         await StateAsync("zones", s => Kinds.All(k => s[k]!.AsArray().Count == 0));
     }
 

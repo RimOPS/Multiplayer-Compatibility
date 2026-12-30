@@ -392,6 +392,8 @@ internal sealed class VaeEndangeredSuite : CompatSuite
 
         await WaitPair(p => p.All(v => (string?)v["view"] == "map"));
         await host.RequestAsync("animal layout", "animal_layout", new JsonObject { ["kind"] = kind, ["food"] = food, ["behaviour"] = behaviour }, ct);
+        // The animal of the case before can look the same.
+        await BothHaveAsync();
         return await StateAsync("release", r => (string?)r["animal"]?["kind"] == kind && (kind == null || (bool)r["animal"]!["tame"]!));
     }
 

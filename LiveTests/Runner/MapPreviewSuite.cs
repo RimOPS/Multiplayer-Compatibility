@@ -119,6 +119,8 @@ internal sealed class MapPreviewSuite : CompatSuite
         await host.RequestAsync("preview site", "preview_site_made", new JsonObject { ["name"] = Site }, ct);
         await host.RequestAsync("caravan", "caravan_formed",
             new JsonObject { ["name"] = Caravan, ["pawns"] = new JsonArray("traveller") }, ct);
+        // The state fails on a game that doesn't know the caravan by its name yet.
+        await BothHaveAsync();
         await WaitState(new JsonObject { ["world_objects"] = new JsonArray(Caravan, Site) });
         // The client now looks at the world.
         var sent = await SendCaravan(client, Caravan, Site, "ApproachSite");
