@@ -99,6 +99,7 @@ internal sealed class DefensivePositionsSuite : CompatSuite
         try
         {
             var deadline = DateTime.UtcNow.AddSeconds(ArriveSeconds);
+            var looks = new Looks();
             while (true)
             {
                 var states = new[]
@@ -117,7 +118,7 @@ internal sealed class DefensivePositionsSuite : CompatSuite
                         + $"host {Where(states[0])}, client {Where(states[1])}");
                 }
 
-                await Task.Delay(500, ct);
+                await looks.NextAsync(ct);
             }
         }
         finally
@@ -195,6 +196,7 @@ internal sealed class DefensivePositionsSuite : CompatSuite
         {
             await NameColonistAsync(Alice, 0);
             await NameColonistAsync(Bob, 1);
+            await BothHaveAsync();
             _named = true;
         }
 

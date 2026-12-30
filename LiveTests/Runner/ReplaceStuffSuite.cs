@@ -130,6 +130,7 @@ internal sealed class ReplaceStuffSuite : CompatSuite
         await DropMaterialsAsync("steel", "Steel", RoomWall);
         // Near the steel, outside the room: a colonist made inside it could not get out.
         await OnlyBuilderAsync(Builder, "steel");
+        await BothHaveAsync();
         var before = await WaitPeersAsync(null, RoomReads, r => ReadValue(r, Lamp, "room.PsychologicallyOutdoors") == "False");
         string[] frames = ["Wall_ReplaceStuff"];
         // Earlier cases may have left replace frames of their own.
