@@ -457,9 +457,11 @@ internal sealed class RoadsOfTheRimSuite : CompatSuite
             && IsWorking(r) == work);
     }
 
+    // The button opens the world. A game that shows it for the first time draws the planet, during which a player can't click.
     private async Task PressAsync(Peer peer, string worldObject, string labelKey)
     {
         await peer.RequestAsync("press", "pressed", new JsonObject { ["world_object"] = worldObject, ["label_key"] = labelKey }, ct);
+        await WaitPair(p => p.All(v => !(bool)v["loading"]!));
     }
 
     // Measured: some 22,200 ticks.

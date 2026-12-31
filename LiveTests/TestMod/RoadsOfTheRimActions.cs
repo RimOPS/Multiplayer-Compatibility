@@ -239,7 +239,8 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Founds a faction of outlanders on every peer, allied to the player, with a settlement two tiles from the colony.
+    /// Founds a faction of outlanders on every peer, allied to the player, with a settlement two tiles from the colony. It
+    /// also keeps rain away for some days: the comms console stands without a roof, and rain can short-circuit it.
     /// </summary>
     [DebugAction(Category, "Live: road ally", allowedGameStates = AllowedGameStates.Playing)]
     public static void RoadAllyRequest()
@@ -251,7 +252,10 @@ public static partial class Actions
     public static void RoadAlly()
     {
         RequireSynchronized("Founding a faction must be synchronized");
-        var home = Find.Maps.First().Tile;
+        var map = Find.Maps.First();
+        map.weatherManager.lastWeather = map.weatherManager.curWeather = WeatherDefOf.Clear;
+        map.weatherDecider.DisableRainFor(5 * GenDate.TicksPerDay);
+        var home = map.Tile;
         var near = NeighboursOf(home);
         var tile = NeighboursOf(RoadNeighbour(home)).Where(t => t != home && !near.Contains(t) && IsOpenTile(t))
             .DefaultIfEmpty(PlanetTile.Invalid).First();
@@ -377,6 +381,14 @@ public static partial class Actions
             });
     }
 
+    // Multiplayer sends no click while a long event runs: it would change this player's game alone, without an error. The
+    // game draws no windows then, so a player can't click either.
+    private static void RequireClick(string message)
+    {
+        RequireInterface(message);
+        Require(Multiplayer.Client.Multiplayer.InInterface, $"{message}: the game is loading something, such as the world on its first look");
+    }
+
     // What only this player sees, so the peers need not agree on it.
     private static object RoadPlayerState()
     {
@@ -413,7 +425,7 @@ public static partial class Actions
     [DebugAction(Category, "Live: start road plan", allowedGameStates = AllowedGameStates.Playing)]
     public static void StartRoadPlan()
     {
-        RequireInterface("Pick a road from the interface, like a player");
+        RequireClick("Pick a road from the interface, like a player");
         var road = DefDatabase<RoadDef>.GetNamedSilentFail(Str(Request(), "road") ?? "");
         Require(road != null, "Unknown road");
         var menu = WindowNamed("ConstructionMenu");
@@ -436,7 +448,7 @@ public static partial class Actions
     [DebugAction(Category, "Live: pick road", allowedGameStates = AllowedGameStates.Playing)]
     public static void PickRoad()
     {
-        RequireInterface("Pick a road from the interface, like a player");
+        RequireClick("Pick a road from the interface, like a player");
         var road = Str(Request(), "road");
         Require(DefDatabase<RoadDef>.GetNamedSilentFail(road ?? "") != null, $"Unknown road {road}");
         WindowNamed("ConstructionMenu");
@@ -463,7 +475,7 @@ public static partial class Actions
     [DebugAction(Category, "Live: close road menu", allowedGameStates = AllowedGameStates.Playing)]
     public static void CloseRoadMenu()
     {
-        RequireInterface("Close the menu from the interface, like a player");
+        RequireClick("Close the menu from the interface, like a player");
         WindowNamed("ConstructionMenu").Close();
         Emit("road_menu_closed", new { });
     }
@@ -475,7 +487,7 @@ public static partial class Actions
     [DebugAction(Category, "Live: plan road", allowedGameStates = AllowedGameStates.Playing)]
     public static void PlanRoad()
     {
-        RequireInterface("Plan from the interface, like a player");
+        RequireClick("Plan from the interface, like a player");
         var targeter = Find.WorldTargeter;
         var site = PlannedSite();
         Require(targeter.IsTargeting && (site != null), "This player does not plan a road");
@@ -522,12 +534,28 @@ public static partial class Actions
     [DebugAction(Category, "Live: confirm box", allowedGameStates = AllowedGameStates.Playing)]
     public static void ConfirmBox()
     {
-        RequireInterface("Confirm from the interface, like a player");
+        RequireClick("Confirm from the interface, like a player");
         var box = Find.WindowStack.Windows.OfType<Dialog_MessageBox>().LastOrDefault();
         Require(box != null, "No message box is open");
         box.buttonAAction?.Invoke();
         box.Close();
         Emit("box_confirmed", new { text = box.text.ToString() });
+    }
+
+    // The states that can cut its power, for the report of a failed case.
+    private static string WhyNoComms(Building_CommsConsole console)
+    {
+        if (console is not { Spawned: true })
+        {
+            return "it is gone";
+        }
+
+        var map = console.Map;
+        var power = console.PowerComp as CompPowerTrader;
+        return $"power on {power?.PowerOn}, switched on {FlickUtility.WantsToBeOn(console)}, broken down {console.IsBrokenDown()}, "
+            + $"batteries {power?.PowerNet?.batteryComps.Count} with {power?.PowerNet?.CurrentStoredEnergy()} Wd, "
+            + $"electricity disabled {map.gameConditionManager.ElectricityDisabled(map)}, weather {map.weatherManager.curWeather.defName}, "
+            + $"health {console.HitPoints}/{console.MaxHitPoints}, tick {Find.TickManager.TicksGame}";
     }
 
     /// <summary>
@@ -537,10 +565,10 @@ public static partial class Actions
     [DebugAction(Category, "Live: call ally", allowedGameStates = AllowedGameStates.Playing)]
     public static void CallAlly()
     {
-        RequireInterface("Call from the interface, like a player");
+        RequireClick("Call from the interface, like a player");
         var request = Request();
         var console = NamedThing(Str(request, "console")) as Building_CommsConsole;
-        Require(console is { CanUseCommsNow: true }, "The comms console cannot be used");
+        Require(console is { CanUseCommsNow: true }, $"The comms console cannot be used: {WhyNoComms(console)}");
         var ally = AllyOfCase();
         console.GiveUseCommsJob(NamedPawn(Str(request, "pawn")), ally);
         Emit("ally_called", new { faction = ally.GetUniqueLoadID() });
@@ -553,7 +581,7 @@ public static partial class Actions
     [DebugAction(Category, "Live: comms option", allowedGameStates = AllowedGameStates.Playing)]
     public static void CommsOption()
     {
-        RequireInterface("Choose from the interface, like a player");
+        RequireClick("Choose from the interface, like a player");
         var request = Request();
         var dialog = Find.WindowStack.WindowOfType<Dialog_Negotiation>();
         Require(dialog != null, "No comms dialog is open");
