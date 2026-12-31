@@ -25,8 +25,7 @@ public static partial class Actions
         RegisterDefensivePositions();
         RegisterQualityBuilder();
         RegisterOneSpot();
-        Sync.RegisterSyncMethod(typeof(Actions), nameof(StockDeepShelf));
-        StateGroups["deepStorage"] = _ => DeepShelfState();
+        RegisterDeepStorage();
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();

@@ -13,6 +13,7 @@ namespace Multiplayer.Compat
         public DeepStorage(ModContentPack mod)
         {
             MP.RegisterSyncMethod(AccessTools.TypeByName("LWM.DeepStorage.ITab_DeepStorage_Inventory"), "EjectTarget").CancelIfAnyArgNull();
+            DeepStorageSettings.Share(mod);
 
             // The 1.7 continuation stores blueprint comps on the map, outside the parent's AllComps.
             // Resolve them through the same lookup as the settings dialog on each peer.
