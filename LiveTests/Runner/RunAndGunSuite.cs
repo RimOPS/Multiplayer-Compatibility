@@ -20,7 +20,7 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
     protected override string[] CompatFor => ["roolo.runandgun"];
     protected override IEnumerable<ModCase> ModCases() =>
     [
-        new("RAG01", "Client drafts a gunner and changes firing mode", ToggleAsync),
+        new("RAG01", "Client changes firing mode and keeps it after rejoining", ToggleAsync),
         new("RAG02", "Client orders a move past a stationary enemy", ShootAsync),
         new("RAG03", "Panic re-enables firing with the shared game random stream", PanicAsync),
     ];
@@ -49,8 +49,9 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
         var before = await Check(false);
         await PressLabel(client, "gunner", "RG_Action_Enable_Label");
         var after = await Check(true);
-        await WaitThings(saved => (string?)saved["gunner"].Element("isEnabled") == "True", timeoutSeconds: 10);
-        return new JsonArray(Arr(before), Arr(after));
+        // The mod saves isEnabled on the pawn. Reload the host's save before using it.
+        var join = await WarmJoinAsync();
+        return new JsonArray(Arr(before), Arr(after), join, Arr(await Check(true)));
     }
 
     private async Task<JsonNode> ShootAsync()
