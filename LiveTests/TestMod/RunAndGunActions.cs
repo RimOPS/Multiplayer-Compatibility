@@ -1,5 +1,8 @@
+using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 using HarmonyLib;
 using LudeonTK;
 using Multiplayer.Client;
@@ -34,6 +37,8 @@ public static partial class Actions
                 stance = pawn.stances.curStance.GetType().Name,
             };
         };
+        StateGroups["rag_settings"] = _ => RagSettings();
+        SettingsWindows["RunAndGun"] = _ => RagSettingsWindow();
         StopConditions["moving shot"] = _ =>
         {
             var pawn = Gunner;
@@ -41,6 +46,74 @@ public static partial class Actions
             var shots = pawn.records.GetValue(RecordDefOf.ShotsFired);
             return () => pawn.Position != start && pawn.records.GetValue(RecordDefOf.ShotsFired) > shots;
         };
+    }
+
+    // What the simulation reads of the mod's settings.
+    private static object RagSettings()
+    {
+        object Value(string handle) => ReadPath(RagHandle(handle), "Value");
+        string[] Selected(string handle) => Value(handle) is { } list
+            ? ((IDictionary)ReadPath(list, "InnerList")).Keys.Cast<string>()
+                .Where(w => (bool)ReadPath(((IDictionary)ReadPath(list, "InnerList"))[w], "isSelected")).OrderBy(w => w, System.StringComparer.Ordinal).ToArray()
+            : null;
+        return new
+        {
+            ai = Value("enableForAI"), flee = Value("enableForFleeChance"), accuracy = Value("accuracyPenalty"),
+            heavyPenalty = Value("movementPenaltyHeavy"), lightPenalty = Value("movementPenaltyLight"),
+            limit = Value("weightLimitFilter"), heavy = Selected("weaponSelecter"), forbidden = Selected("weaponForbidder"),
+        };
+    }
+
+    /// <summary>The mod's settings on this peer alone, also in the menu, and what its settings file has for the mod.</summary>
+    [DebugAction(Category, "Live: rag own settings", allowedGameStates = AllowedGameStates.Invalid)]
+    public static void RagOwnSettings()
+    {
+        var packs = AccessTools.PropertyGetter(AccessTools.TypeByName("HugsLib.HugsLibController"), "SettingsManager").Invoke(null, null);
+        var file = (string)AccessTools.Method(packs.GetType(), "GetSettingsFilePath").Invoke(packs, ["ModSettings.xml"]);
+        Emit("rag_own_settings", new
+        {
+            settings = RagSettings(),
+            file = File.Exists(file) ? XDocument.Load(file).Root?.Element("RunAndGun")?.ToString() ?? "" : "",
+        });
+    }
+
+    private static bool ragWindowHooked;
+
+    // HugsLib's window for the mod. The step "accuracyPenalty +" clicks the + button of that setting, and
+    // "icon Gun_Revolver" a weapon in one of the lists.
+    private static Window RagSettingsWindow()
+    {
+        var type = AccessTools.TypeByName("HugsLib.Settings.Dialog_ModSettings");
+        HookSettingsWindow(type);
+        if (!ragWindowHooked)
+        {
+            GuiHarmony.Patch(AccessTools.Method(type, "DrawHandleEntry"),
+                prefix: new HarmonyMethod(typeof(Actions), nameof(SettingRowDrawing)));
+            GuiHarmony.Patch(AccessTools.Method("RunAndGun.Utilities.DrawUtility:DrawIconForWeapon"),
+                postfix: new HarmonyMethod(typeof(Actions), nameof(UseWeaponIcon)));
+            ragWindowHooked = true;
+        }
+
+        return (Window)System.Activator.CreateInstance(type, ReadPath(RagHandle("accuracyPenalty"), "ParentPack"));
+    }
+
+    private static void SettingRowDrawing(object handle)
+    {
+        settingRow = (string)ReadPath(handle, "Name");
+    }
+
+    private static object RagHandle(string name)
+    {
+        return AccessTools.Field(AccessTools.TypeByName("RunAndGun.Base"), name).GetValue(null);
+    }
+
+    private static void UseWeaponIcon(ThingDef weapon, ref bool __result)
+    {
+        if (TakeStep("icon " + weapon.defName, out _, whole: true))
+        {
+            ControlsUsed.Add(new { control = "icon " + weapon.defName });
+            __result = true;
+        }
     }
 
     // With default settings every fleeing pawn enables firing. That alone would also pass
@@ -90,6 +163,11 @@ public static partial class Actions
         RequireSynchronized("Make the firing range on both peers");
         var pawn = Gunner;
         var map = pawn.Map;
+        if (Named.ids.ContainsKey("scyther"))
+        {
+            NamedThing("scyther").Destroy();
+        }
+
         // Keep the whole lane clear so the pawn can shoot the same target from either end.
         var start = GenRadial.RadialCellsAround(map.Center, 65, true).FirstOrDefault(c =>
             CellRect.FromLimits(c, c + new IntVec3(20, 0, 10)).Cells.All(p =>
@@ -100,6 +178,8 @@ public static partial class Actions
         var target = PawnGenerator.GeneratePawn(PawnKindDefOf.Mech_Scyther, Faction.OfMechanoids);
         GenSpawn.Spawn(target, start + new IntVec3(10, 0, 10), map);
         target.jobs.StartJob(JobMaker.MakeJob(JobDefOf.Wait, 3000), JobCondition.InterruptForced);
+        // A hit would end its wait, and it would fight back.
+        target.stances.stunner.StunFor(3000, null, addBattleLog: false);
         Named.ids["scyther"] = target.thingIDNumber;
     }
 

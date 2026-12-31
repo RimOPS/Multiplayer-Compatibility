@@ -18,12 +18,31 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
 
     protected override string Prefix => "RAG";
     protected override string[] CompatFor => ["roolo.runandgun"];
+    protected override bool ResyncAfterFailure => true;
     protected override IEnumerable<ModCase> ModCases() =>
     [
         new("RAG01", "Client changes firing mode and keeps it after rejoining", ToggleAsync),
         new("RAG02", "Client orders a move past a stationary enemy", ShootAsync),
+        new("RAG04", "Client raises the movement penalty in HugsLib's settings window; a move while firing stays the same for both", PenaltyAsync) { NeedsWindow = true },
+        new("RAG05", "Client forbids the gunner's weapon in the window; firing goes off for both, also after a rejoin", ForbidAsync) { NeedsWindow = true },
+        new("RAG06", "Client resets all settings in the window; both have the defaults and the gunner may fire again", ResetAsync) { NeedsWindow = true },
         new("RAG03", "Panic re-enables firing with the shared game random stream", PanicAsync),
+        new("RAG07", "Client leaves after a change: its settings and its file are its own again, and the game's return as it rejoins", OwnSettingsAsync) { NeedsWindow = true },
     ];
+
+    private const string Revolver = "Gun_Revolver";
+
+    private static JsonNode Settings(JsonObject r) => r["state"]!["rag_settings"]!;
+
+    private Task<JsonObject> UseWindowAsync(params string[] steps) => UseSettingsAsync(client, "roolo.RunAndGun",
+        steps.Select(s => (s, (JsonNode)true)).ToArray(), window: "RunAndGun");
+
+    // The mod's settings must be the same on both peers, and what the case expects.
+    private Task<JsonObject[]> CheckSettings(Func<JsonNode, bool> expected) =>
+        WaitPeersAsync(new JsonObject { ["rag_settings"] = new JsonObject() }, [], r => expected(Settings(r)));
+
+    private static bool Forbids(JsonNode settings, string weapon) =>
+        settings["forbidden"] is JsonArray list && list.Any(w => (string?)w == weapon);
 
     private static JsonNode State(JsonObject r) => r["state"]!["rag"]!;
 
@@ -67,6 +86,85 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
             (bool?)after["aimed"] != true || (string?)before["target"] != (string?)after["target"])
             throw new CaseFailure("Expected a shot at the stationary scyther while moving", Arr(pair));
         return Arr(pair);
+    }
+
+    // Back to the start, with a scyther nobody shot at yet.
+    private async Task NewRangeAsync()
+    {
+        await host.RequestAsync("rag range", "range", new JsonObject(), ct);
+        await BothHaveAsync();
+    }
+
+    private async Task<JsonNode> PenaltyAsync()
+    {
+        await NewRangeAsync();
+        var before = State((await Check(true))[0]);
+        // One click is one percent, from the default of 10. The revolver is a light weapon.
+        var used = await UseWindowAsync(Enumerable.Repeat("movementPenaltyLight +", 30).ToArray());
+        var settings = await CheckSettings(s => (int)s["lightPenalty"]! == 40);
+        await client.RequestAsync("rag move", "moving", new JsonObject(), ct);
+        await RunUntilStoppedAsync("ticks", new JsonObject { ["clock"] = "map", ["count"] = 200 });
+        var pair = await Check(true);
+        var after = State(pair[0]);
+        if ((double)after["shots"]! <= (double)before["shots"]! || (int)after["x"]! <= (int)before["x"]!)
+            throw new CaseFailure("The gunner did not both move and shoot in 200 ticks, so the penalty was never used", Arr(pair));
+        return new JsonArray(used, Arr(settings), Arr(pair));
+    }
+
+    private async Task<JsonNode> ForbidAsync()
+    {
+        await NewRangeAsync();
+        await Check(true);
+        var used = await UseWindowAsync("button Forbid weapons", "icon " + Revolver);
+        var settings = await CheckSettings(s => Forbids(s, Revolver));
+        // The mod looks every 250 ticks.
+        await RunUntilStoppedAsync("ticks", new JsonObject { ["clock"] = "map", ["count"] = 260 });
+        var off = await Check(false);
+        var join = await WarmJoinAsync();
+        return new JsonArray(used, Arr(settings), Arr(off), join, Arr(await CheckSettings(s => Forbids(s, Revolver))));
+    }
+
+    private async Task<JsonNode> ResetAsync()
+    {
+        await NewRangeAsync();
+        if ((int)Settings((await CheckSettings(_ => true))[0])["accuracy"]! == 10)
+        {
+            await UseWindowAsync("accuracyPenalty +");
+        }
+
+        await CheckSettings(s => (int)s["accuracy"]! == 11);
+        var used = await UseWindowAsync("button Reset all", "dialog");
+        // The mod's own reset leaves no weapon lists until its window draws them again.
+        var settings = await CheckSettings(s => (int)s["accuracy"]! == 10 && (int)s["lightPenalty"]! == 10
+            && s["forbidden"] is JsonArray && !Forbids(s, Revolver) && s["heavy"] is JsonArray { Count: > 0 });
+        if (!(bool)State((await Check(null))[0])["enabled"]!)
+        {
+            await PressLabel(client, "gunner", "RG_Action_Enable_Label");
+        }
+
+        await Check(true);
+        await RunUntilStoppedAsync("ticks", new JsonObject { ["clock"] = "map", ["count"] = 260 });
+        return new JsonArray(used, Arr(settings), Arr(await Check(true)));
+    }
+
+    private async Task<JsonNode> OwnSettingsAsync()
+    {
+        var before = (JsonObject)(await client.EventAsync("rag own settings", "rag_own_settings", ct)).DeepClone();
+        // The open tab is only this player's, but HugsLib keeps it in the same file.
+        var used = await UseWindowAsync([.. Enumerable.Repeat("movementPenaltyHeavy +", 5), "button Set heavy"]);
+        await CheckSettings(s => (int)s["heavyPenalty"]! == 45);
+        await client.EventAsync("disconnect", "disconnected", ct);
+        JsonObject own = [];
+        await Until(async () =>
+        {
+            own = (JsonObject)(await client.EventAsync("rag own settings", "rag_own_settings", ct)).DeepClone();
+            return (int)own["settings"]!["heavyPenalty"]! == 40;
+        }, 30, "The client's own movement penalty (40) did not come back after it left");
+        if ((string?)own["file"] != (string?)before["file"] || ((string)own["file"]!).Contains("<tabs>"))
+            throw new CaseFailure("What the client did in the game reached its own settings file", new JsonArray(before, own));
+        await client.RequestAsync("join", "join_requested", new JsonObject(), ct);
+        var pair = await WaitPair(timeoutSeconds: 180);
+        return new JsonArray(used, own, Arr(pair), Arr(await CheckSettings(s => (int)s["heavyPenalty"]! == 45)));
     }
 
     private async Task<JsonNode> PanicAsync()
