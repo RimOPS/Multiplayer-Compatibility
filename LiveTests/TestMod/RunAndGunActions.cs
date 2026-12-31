@@ -34,7 +34,13 @@ public static partial class Actions
                 stance = pawn.stances.curStance.GetType().Name,
             };
         };
-        StopConditions["moving shot"] = _ => () => Gunner.records.GetValue(RecordDefOf.ShotsFired) > 0;
+        StopConditions["moving shot"] = _ =>
+        {
+            var pawn = Gunner;
+            var start = pawn.Position;
+            var shots = pawn.records.GetValue(RecordDefOf.ShotsFired);
+            return () => pawn.Position != start && pawn.records.GetValue(RecordDefOf.ShotsFired) > shots;
+        };
     }
 
     // With default settings every fleeing pawn enables firing. That alone would also pass
