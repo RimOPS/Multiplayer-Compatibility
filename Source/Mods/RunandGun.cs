@@ -13,8 +13,10 @@ namespace Multiplayer.Compat
     {
         public RunandGun(ModContentPack mod)
         {
-            MpCompat.RegisterLambdaDelegate("RunAndGun.Harmony.Pawn_DraftController_GetGizmos_Patch", "Postfix", 2);
-            PatchingUtilities.PatchUnityRand("RunAndGun.Harmony.MentalStateHandler_TryStartMentalState:shouldRunAndGun", false);
+            // Workshop 1204108550 (1.5) has isActive at 0 and toggleAction at 1.
+            MpCompat.RegisterLambdaDelegate("RunAndGun.Harmony.Pawn_DraftController_GetGizmos_Patch", "Postfix", 1);
+            // The panic roll seeds System.Random from the current millisecond.
+            PatchingUtilities.PatchSystemRand("RunAndGun.Harmony.MentalStateHandler_TryStartMentalState:shouldRunAndGun", false);
         }
     }
 }
