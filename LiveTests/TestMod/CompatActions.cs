@@ -38,6 +38,7 @@ public static partial class Actions
         RegisterTraits();
         RegisterMinimap();
         RegisterLandforms();
+        RegisterTradeLayout();
         RegisterVehicles();
         RegisterGarages();
         RegisterRoads();

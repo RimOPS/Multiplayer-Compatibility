@@ -72,6 +72,8 @@ internal static partial class Suites
         SearchAndRescueSuite.Definition,
         // Maps made during the game (RIMW-29). Its settings are in the mod-settings suite.
         GeologicalLandformsSuite.Definition,
+        // What follows a trade or a gift: four mods of the default list (RIMW-32).
+        TradeSuite.Definition,
         // A player's whole mod list rather than one mod.
         DefaultModsSuite.Definition,
     ]);

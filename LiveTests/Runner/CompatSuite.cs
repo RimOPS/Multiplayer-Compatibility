@@ -726,6 +726,14 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
 
     protected static bool Spawned(JsonObject inspected, string name) => (bool?)inspected["things"]?[name]?["spawned"] == true;
 
+    /// <summary>A named thing's cell in an inspect, from its saved XML.</summary>
+    protected static (int X, int Z)? Pos(JsonNode? inspected, string name)
+    {
+        var saved = (string?)inspected?["things"]?[name]?["saved"];
+        var match = saved == null ? null : System.Text.RegularExpressions.Regex.Match(saved, @"<pos>\((-?\d+), -?\d+, (-?\d+)\)</pos>");
+        return match is { Success: true } ? (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value)) : null;
+    }
+
     protected static int Count(JsonObject inspected, string group, string key) => (int?)inspected[group]?[key] ?? 0;
 
     /// <summary>A named pawn's hair, hair colour and beard.</summary>
