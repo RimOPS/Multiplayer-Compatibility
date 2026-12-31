@@ -109,6 +109,7 @@ internal sealed class BuildFromInventorySuite : CompatSuite
     {
         await WaitInspect(condition, allowRunning: true);
         var deadline = DateTime.UtcNow.AddSeconds(15);
+        var looks = new Looks();
         while (true)
         {
             var pair = new[]
@@ -128,7 +129,7 @@ internal sealed class BuildFromInventorySuite : CompatSuite
                 throw new CaseFailure("Peers differ: " + string.Join("; ", differences.Take(10)));
             }
 
-            await Task.Delay(500, ct);
+            await looks.NextAsync(ct);
         }
     }
 

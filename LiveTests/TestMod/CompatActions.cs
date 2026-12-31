@@ -29,14 +29,24 @@ public static partial class Actions
         RegisterColonies();
         RegisterPatients();
         RegisterSocial();
+        RegisterSettlers();
         RegisterHauling();
         RegisterAllowTool();
         RegisterFarming();
+        StateGroups["mushrooms"] = MushroomZones;
         RegisterPower();
         RegisterTraits();
         RegisterMinimap();
+        RegisterLandforms();
+        RegisterTradeLayout();
         RegisterVehicles();
+        RegisterGarages();
         RegisterRoads();
+        RegisterMapPreview();
+        RegisterProcessors();
+        RegisterBrewing();
+        RegisterMorePlants();
+        RegisterEndangered();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
     }

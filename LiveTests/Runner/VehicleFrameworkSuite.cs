@@ -9,11 +9,8 @@ namespace LiveTests.Runner;
 /// and the client alone uses it, with the mod's own buttons, menus, tabs and windows. Only the slider for how much to
 /// refuel from the cargo is skipped: the count goes straight to what the slider calls.
 /// </summary>
-internal sealed class VehicleFrameworkSuite : CompatSuite
+internal sealed class VehicleFrameworkSuite : VehicleSuite
 {
-    // A covered window can slow the game to about 12 steps per second, which is 72 ticks at Superfast.
-    private const int WaitSeconds = 300;
-
     private const string ModId = "smashphil.vehicleframework";
 
     private const string Fuel = "Chemfuel";
@@ -24,8 +21,6 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
     private const string Wood = "WoodLog";
 
     private const string Hauling = "Hauling";
-
-    private const double Tank = 80;
 
     // Facings as the mod numbers them.
     private const int North = 0, East = 1, South = 2;
@@ -62,14 +57,6 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
     protected override string[] CompatFor => [ModId];
 
     protected override bool ResyncAfterFailure => true;
-
-    // The mod works out the world's costs in the background, and logs errors when its game is replaced meanwhile.
-    protected override Task BeforeHostingAsync()
-    {
-        var request = new JsonObject { ["vehicle_world_ready"] = true };
-        return Until(async () => (bool)(await host.RequestAsync("state", "state", request.DeepClone().AsObject(), ct))["vehicle_world_ready"]!,
-            60, "Vehicle Framework did not finish the world's costs for vehicles");
-    }
 
     protected override IEnumerable<ModCase> ModCases()
     {
@@ -152,6 +139,7 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
         await LayOutAsync(new JsonObject { ["items"] = new JsonArray(Stack("fuel", Fuel, 75, 5, 3)), ["work"] = Hauling });
         // The host only looks at the vehicle. Its fuel gauge, first drawn with the old target, must not write that back.
         await host.RequestAsync("use vehicle", "vehicle_used", new JsonObject { ["do"] = "select" }, ct);
+        // Time for the gauge to be drawn, not a wait for a result.
         await Task.Delay(500, ct);
         await UseAsync("fuel target", new JsonObject { ["value"] = 0.5 });
         var set = await PeersAsync(v => (double)v["fuel_target"]! == 0.5 && (double)v["fuel"]! == 0);
@@ -1074,16 +1062,9 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
     {
         // The mod logs an error when a player leaves with a vehicle selected.
         await client.RequestAsync("select", "selected", new JsonObject { ["things"] = new JsonArray() }, ct);
-        await client.EventAsync("disconnect", "disconnected", ct);
-        // A fresh join point, as Multiplayer makes for a joining player unless the last one is less than 30 ticks old, which
-        // it is in a paused game. Then the client replays the commands since that one, and can run two commands of the same
-        // tick in another order than the host did, which Multiplayer takes for a desync.
+        await client.EventAsync("disconnect", "main_menu", ct, 60);
         await Until(async () => ((await host.SnapshotAsync(ct))["players"] as JsonArray)?.Count == 1, 60,
             "The host still lists the client after it disconnected");
-        await host.EventAsync("arm reload", "reload_armed", ct);
-        await host.InvokeAsync("save reload", ct);
-        await Until(async () => await host.SnapshotAsync(ct) is var v
-            && (bool?)v["reload_reconstructed"] == true && (bool?)v["connected"] == true, 90, "The host made no join point");
         var configs = await client.RequestAsync("join", "join_configs", new JsonObject { ["configs"] = "decline" }, ct, 60);
         await WaitPair();
         return configs.DeepClone();
@@ -1101,15 +1082,10 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
                     throw new CaseFailure($"The camp is still there for the {peer.Role}");
                 }
 
+                // Not the shared schedule: the tries are counted, and each one is a new request to look at the colony.
                 await Task.Delay(500, ct);
             }
         }
-    }
-
-    private async Task LookAtColonyAsync()
-    {
-        await host.RequestAsync("look at colony", "looking_at_colony", [], ct);
-        await client.RequestAsync("look at colony", "looking_at_colony", [], ct);
     }
 
     // The mod's flying vehicles take no new goal in the air, and no choice of where to land in an attack, though the
@@ -1179,122 +1155,4 @@ internal sealed class VehicleFrameworkSuite : CompatSuite
 
     private static string Chosen(JsonNode world) =>
         string.Join(' ', world["forming"]!.AsArray().SelectMany(s => s!["chosen"]!.AsArray()).Select(n => (string?)n));
-
-    private async Task LayOutAsync(JsonObject layout)
-    {
-        // The game stops logging after 10000 messages, and with it the events the cases read. The suite is longer than that.
-        foreach (var peer in new[] { host, client })
-        {
-            await peer.RequestAsync("renew log", "log_renewed", new JsonObject(), ct);
-        }
-
-        // Runs also after a case that failed on a map that has since closed.
-        await LookAtColonyAsync();
-        await host.InvokeAsync("pause", ct);
-        layout["def"] ??= "VVE_Highwayman";
-        var laidOut = await host.RequestAsync("vehicle layout", "vehicle_layout", layout, ct);
-        // The host has it now, the client a moment later. Until then the client still has the vehicle of the case before.
-        await WaitPeersAsync(new JsonObject { ["vehicle_laid_out"] = true }, [], r => (int?)r["state"]!["vehicle_laid_out"] == (int)laidOut["id"]!);
-        await PeersAsync();
-    }
-
-    private static JsonObject Crewed()
-    {
-        return new JsonObject { ["fuel"] = Tank, ["seated"] = new JsonObject { ["driver"] = "driver" } };
-    }
-
-    private static JsonObject Stack(string name, string def, int count, int dx, int dz)
-    {
-        return new JsonObject { ["name"] = name, ["def"] = def, ["count"] = count, ["dx"] = dx, ["dz"] = dz };
-    }
-
-    private async Task UseAsync(string action, JsonObject? with = null)
-    {
-        var request = with ?? [];
-        request["do"] = action;
-        await client.RequestAsync("use vehicle", "vehicle_used", request, ct);
-    }
-
-    private async Task StartEngineAsync()
-    {
-        await UseAsync("engine");
-        await PeersAsync(v => (bool)v["engine_on"]!);
-    }
-
-    private async Task HitAsync()
-    {
-        await host.RequestAsync("hit vehicle", "vehicle_hit", new JsonObject { ["amount"] = 10 }, ct);
-    }
-
-    // The vehicle on both peers, once they agree on it and the condition holds.
-    private async Task<JsonObject> PeersAsync(Func<JsonObject, bool>? condition = null)
-    {
-        var pair = await WaitPeersAsync(VehicleRequest(), [], condition == null ? null : r => condition(State(r)));
-        return State(pair[0]);
-    }
-
-    // Runs until the vehicle stands at an offset from where it was.
-    private Task RunToAsync(JsonObject from, int dx, int dz)
-    {
-        var start = Coordinates(from);
-        return RunAsync("vehicle stopped", new JsonObject { ["x"] = start[0] + dx, ["z"] = start[2] + dz });
-    }
-
-    // At normal speed: the vehicle must still be on its way at the pause, which at Superfast comes up to three cells later.
-    private Task RunOneCellAsync(JsonObject from)
-    {
-        return RunAsync("vehicle at", new JsonObject { ["x"] = Coordinates(from)[0] + 1 }, "Normal");
-    }
-
-    private Task RunForAsync(int ticks, string speed = "Superfast")
-    {
-        return RunAsync("ticks", new JsonObject { ["count"] = ticks }, speed);
-    }
-
-    // Superfast, as what the cases wait for lasts: it still holds when the pause comes some 50 ticks late.
-    private Task RunAsync(string until, JsonObject? with = null, string speed = "Superfast")
-    {
-        return RunUntilStoppedAsync(until, with, speed, WaitSeconds);
-    }
-
-    private static JsonObject VehicleRequest() => new() { ["vehicle"] = true };
-
-    private static JsonObject State(JsonObject report) => report["state"]!["vehicle"]!.DeepClone().AsObject();
-
-    private static string? Cell(JsonNode vehicle) => (string?)vehicle["cell"];
-
-    // A cell reads "(x, 0, z)".
-    private static string CellFrom(JsonNode vehicle, int dx, int dz)
-    {
-        var parts = Coordinates(vehicle);
-        return $"({parts[0] + dx}, {parts[1]}, {parts[2] + dz})";
-    }
-
-    private static int[] Coordinates(JsonNode vehicle) => Cell(vehicle)!.Trim('(', ')').Split(',').Select(int.Parse).ToArray();
-
-    private static int Facing(JsonNode vehicle) => (int)vehicle["facing"]!;
-
-    private static double Health(JsonNode vehicle) => (double)vehicle["health"]!;
-
-    private static int Aboard(JsonNode vehicle) => vehicle["seats"]!.AsObject().Sum(s => s.Value!.AsArray().Count);
-
-    private static bool Sits(JsonNode vehicle, string seat, string pawn) => vehicle["seats"]![seat]!.AsArray().Any(p => (string?)p == pawn);
-
-    private static int Cargo(JsonNode vehicle, string def) => (int?)vehicle["cargo"]![def] ?? 0;
-
-    private static int Ground(JsonNode vehicle, string def) => (int?)vehicle["ground"]![def] ?? 0;
-
-    private static int ToLoad(JsonNode vehicle, string thing) =>
-        vehicle["to_load"]!.AsArray().Where(t => (string?)t!["thing"] == thing).Sum(t => (int)t!["count"]!);
-
-    private static JsonObject Evidence(params (string Name, JsonNode Value)[] parts)
-    {
-        return new JsonObject(parts.Select(p => KeyValuePair.Create(p.Name, (JsonNode?)p.Value.DeepClone())));
-    }
-
-    private static JsonNode Check(bool passed, string failure, params (string Name, JsonNode Value)[] parts)
-    {
-        var evidence = Evidence(parts);
-        return passed ? evidence : throw new CaseFailure(failure + ": " + parts[^1].Value.ToJsonString(), evidence);
-    }
 }

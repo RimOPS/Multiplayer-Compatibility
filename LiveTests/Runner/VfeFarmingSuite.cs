@@ -115,6 +115,7 @@ internal sealed class VfeFarmingSuite : CompatSuite
     {
         await host.InvokeAsync("pause", ct);
         await host.RequestAsync("scarecrow layout", "scarecrow_layout", new JsonObject(), ct);
+        await BothHaveAsync();
         await WaitInspect(i => Spawned(i, "scarecrow"));
     }
 
@@ -173,10 +174,12 @@ internal sealed class VfeFarmingSuite : CompatSuite
         {
             var made = await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = MapB }, ct, 180);
             _mapB = (int)made["id"]!;
+            await BothHaveAsync(180);
         }
 
         await ViewBothAsync(hostOnB, clientOnB);
         var layout = await host.RequestAsync("sprinkler layout", "sprinkler_layout", new JsonObject(), ct);
+        await BothHaveAsync();
         await WaitInspect(i => Spawned(i, "sprinkler"));
         var before = await WaitPeersAsync(SprinklerRequest(), []);
         if (!hostOnB && !clientOnB)
@@ -231,6 +234,7 @@ internal sealed class VfeFarmingSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         await ViewBothAsync(hostOnB: false, clientOnB: false);
         await host.RequestAsync("planter layout", "planter_layout", new JsonObject(), ct);
+        await BothHaveAsync();
         var before = await WaitPeersAsync(PlanterRequest(), []);
         if ((string?)Planter(before[0])["crop"] == crop || Planter(before[0])["plants"]!.AsArray().Count > 0)
         {

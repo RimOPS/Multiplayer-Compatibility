@@ -98,6 +98,7 @@ internal sealed class OneSpotPerMapSuite : CompatSuite
         {
             var made = await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = MapB }, ct, 180);
             _mapB = (int)made["id"]!;
+            await BothHaveAsync(180);
         }
 
         await host.RequestAsync("remove buildings", "buildings_removed", new JsonObject { ["def"] = def }, ct);
@@ -107,6 +108,8 @@ internal sealed class OneSpotPerMapSuite : CompatSuite
             await ViewAsync(client, map);
             await WaitPair(p => p.All(v => ((int?)v["current_map"] == _mapB) == (map != null)));
             await host.RequestAsync("spawn", "spawned", new JsonObject { ["name"] = name, ["def"] = def, ["map"] = map }, ct);
+            // The next turn has the client look at the other map, which must not happen before its game has this spot.
+            await BothHaveAsync();
         }
 
         var pair = await WaitInspect(i => Spawned(i, onA) && Spawned(i, onB), [def]);
@@ -131,6 +134,7 @@ internal sealed class OneSpotPerMapSuite : CompatSuite
         try
         {
             var deadline = DateTime.UtcNow.AddSeconds(120);
+            var looks = new Looks();
             while (Spawned(await host.RequestAsync("inspect", "inspected", new JsonObject(), ct), frame))
             {
                 if (DateTime.UtcNow >= deadline)
@@ -138,7 +142,7 @@ internal sealed class OneSpotPerMapSuite : CompatSuite
                     throw new CaseFailure($"No colonist finished {frame} in 120 s");
                 }
 
-                await Task.Delay(500, ct);
+                await looks.NextAsync(ct);
             }
         }
         finally
