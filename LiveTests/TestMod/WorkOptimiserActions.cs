@@ -327,7 +327,10 @@ public static partial class Actions
         Find.MainTabsRoot.EscapeCurrentTab(playSound: false);
         Emit("work_optimised", new
         {
-            button, pressed = _optimiserPressed, buttons = _optimiserButtons.ToArray(), worked_out = _workedOut,
+            button,
+            pressed = _optimiserPressed,
+            buttons = _optimiserButtons.ToArray(),
+            worked_out = _workedOut,
         }, _optimiserRequestId);
     }
 }
