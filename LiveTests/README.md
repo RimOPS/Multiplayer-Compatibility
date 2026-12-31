@@ -84,14 +84,16 @@ $D = "artifacts/livetests/dev"
 ```
 
 - **Always give all three folders of the same build.** `dev/Multiplayer` is a copy of the build that the test mod was
-  compiled against. Without it the runner downloads the newest one, which can be another.
+  compiled against. Without it the runner downloads the newest one, which can be another. With another one the run goes
+  on, but the report starts with a warning.
 - Each build deletes `dev` first, so after a failed build there is nothing to run.
 - Don't build while a run from this folder is going: the games use its files.
 - `-p:LiveTestsStamp=<name>` is the runner's version in the report, `dev` if you leave it out.
 
 The build takes the current Multiplayer integration build and checks it against the SHA-256 GitHub reports for it. The
-first build fetches the pinned harness commit into a per-user cache, which needs `git`. To test against a Multiplayer you
-patched locally, give its packaged folder. The start stays the same, as `dev/Multiplayer` is then a copy of yours:
+first build fetches the pinned harness commit into a per-user cache, which needs `git`. To test against a Multiplayer
+you patched locally, give its folder, packaged or a whole checkout that is built: only what the game loads is copied.
+The start stays the same, as `dev/Multiplayer` is then a copy of yours:
 
 ```sh
 docker run --rm -v "$PWD:/src" -w /src -v "<your Multiplayer folder>:/mp:ro" -v rimworld-nuget:/root/.nuget/packages \
@@ -108,7 +110,7 @@ dotnet msbuild LiveTests/livetests.proj -t:Bundle -p:LiveTestsMods=<folder> -p:L
   -p:LiveTestsOutput=<folder>
 ```
 
-A bundle's report names the Multiplayer build inside. For a run from `dev` it says only "--mod folder";
-`dev/Multiplayer/livetests-source.json` has the release and the SHA-256 if the build downloaded it.
+A bundle's report names the Multiplayer build inside. So does the report of a run from `dev` if the build downloaded
+Multiplayer. For a folder of your own it says only "--mod folder".
 
 To change the harness and these suites together, set `LiveTestsHarnessSource` to a harness checkout.

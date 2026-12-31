@@ -56,16 +56,27 @@
     </ReadLinesFromFile>
     <Error Condition="'$(MultiplayerFolder)' == '' or !Exists('$(MultiplayerFolder)/About/About.xml')"
            Text="The build did not say which Multiplayer the test mod was compiled against ('$(MultiplayerFolder)')." />
+    <!--
+      The folder can be a whole checkout, with .git, Source, worktrees and old builds in it. So this names what RimWorld
+      loads from a mod instead of what to leave out; a folder that isn't there adds nothing. Git's own files can be
+      read-only, and copying those into a folder mounted from Windows fails.
+    -->
     <ItemGroup>
+      <ModFolder Include="About;1.7;Common;Assemblies;AssetBundles;Defs;Languages;Patches;Sounds;Textures" />
+      <MultiplayerFile Include="$(MultiplayerFolder)/%(ModFolder.Identity)/**/*" Folder="%(ModFolder.Identity)/"
+                       Exclude="$(MultiplayerFolder)/Languages/.git;$(MultiplayerFolder)/Languages/.git/**/*" />
+      <MultiplayerFile Include="$(MultiplayerFolder)/LoadFolders.xml" Condition="Exists('$(MultiplayerFolder)/LoadFolders.xml')" />
+      <!-- Only in a downloaded release: says which one it is, for the report. -->
+      <MultiplayerFile Include="$(MultiplayerFolder)/livetests-source.json" Condition="Exists('$(MultiplayerFolder)/livetests-source.json')" />
       <TestModFile Include="$(Artifacts)testmod/**/*" />
-      <MultiplayerFile Include="$(MultiplayerFolder)/**/*" />
       <CompatFile Include="$(CompatRoot)About/**/*" Folder="About/" />
       <CompatFile Include="$(CompatRoot)Assemblies/**/*" Folder="Assemblies/" />
       <CompatFile Include="$(CompatRoot)Referenced/**/*" Folder="Referenced/" />
       <CompatFile Include="$(CompatRoot)Languages/**/*" Folder="Languages/" />
     </ItemGroup>
     <Copy SourceFiles="@(TestModFile)" DestinationFiles="@(TestModFile->'$(DevDir)testmod/%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(MultiplayerFile)" DestinationFiles="@(MultiplayerFile->'$(DevDir)Multiplayer/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(MultiplayerFile)"
+          DestinationFiles="@(MultiplayerFile->'$(DevDir)Multiplayer/%(Folder)%(RecursiveDir)%(Filename)%(Extension)')" />
     <Copy SourceFiles="@(CompatFile)"
           DestinationFiles="@(CompatFile->'$(DevDir)Multiplayer-Compatibility/%(Folder)%(RecursiveDir)%(Filename)%(Extension)')" />
     <!-- Last, so that no runner is there unless all the rest is. -->

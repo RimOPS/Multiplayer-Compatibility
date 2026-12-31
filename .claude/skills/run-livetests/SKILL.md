@@ -46,8 +46,9 @@ docker run --rm -v "$PWD:/src" -w /src -v "<checkout>:/mp:ro" -v rimworld-nuget:
   dotnet msbuild LiveTests/livetests.proj -t:Dev -p:LiveTestsRuntime=<system> -p:LiveTestsMods=/mp
 ```
 
-With a local `dotnet`, the last line alone does the same, with `-p:LiveTestsMods=<checkout>`. A whole checkout works,
-but its `.git` and `Source` are copied too, so give the packaged folder if there is one.
+In PowerShell write it on one line, with `"${PWD}:/src"`. With a local `dotnet`, the last line alone does the same, with
+`-p:LiveTestsMods=<checkout>`. The checkout can be a whole one or a packaged folder: only what the game loads is copied,
+so not its `.git`, `Source` or other builds.
 
 Then start it with all three folders of that build:
 
@@ -68,6 +69,9 @@ takes longer, as it makes runners for all three systems.
 
 ## 4. Report which Multiplayer was used
 
-The report's `sources` line only says `--mod folder`, also for the pinned release. Next to the result, give the
-checkout's path, branch, commit and whether it had uncommitted changes. For the pinned release, give what
-`artifacts/livetests/dev/Multiplayer/livetests-source.json` says.
+For a checkout, the report's `sources` line only says `--mod folder`. Next to the result, give the checkout's path,
+branch, commit and whether it had uncommitted changes. For the pinned release the line names the release and its
+SHA-256: give those.
+
+If the report warns that the test mod was compiled against another Multiplayer, the folders are not from the same build.
+Don't use that result: start again with the three folders in `dev`.
