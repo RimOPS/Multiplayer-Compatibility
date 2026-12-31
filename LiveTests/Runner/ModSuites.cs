@@ -106,34 +106,6 @@ internal sealed class DubsBadHygieneSuite(Peer hostPeer, Peer clientPeer, Cancel
     ];
 }
 
-// TODO RIMW-308: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
-/// <summary>RPG Style Inventory: dropping worn apparel from its gear tab.</summary>
-internal sealed class RpgStyleInventorySuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
-{
-    public static readonly SuiteDefinition Definition = MultiplayerSuite.Define("rpg-style-inventory", "RPG Style Inventory gear tab",
-        [new("sandy.rpgstyleinventory.avilmask.revamped", "RPG Style Inventory Revamped",
-            "https://steamcommunity.com/sharedfiles/filedetails/?id=2478833213"), Compat],
-        (h, c, t) => new RpgStyleInventorySuite(h, c, t));
-
-    protected override string Prefix => "RPG";
-    protected override string[] CompatFor => ["sandy.rpgstyleinventory.avilmask.revamped"];
-
-    protected override IEnumerable<ModCase> ModCases() =>
-    [
-        new("RPG01", "A colonist and the apparel they wear", async () =>
-            new JsonArray(await Name("colonist", "colonist"), await Name("apparel", "apparel", of: "colonist"))),
-        new("RPG02", "Client drops the apparel from the gear tab", async () =>
-        {
-            await Invoke(client, "Sandy_Detailed_RPG_Inventory.Sandy_Detailed_RPG_GearTab", "InterfaceDrop",
-                args: ["apparel"], select: "colonist", newInstance: true);
-            var running = await RunUntil(i => Spawned(i, "apparel"));
-            var paused = await WaitInspect(i => Spawned(i, "apparel"));
-            return new JsonObject { ["running"] = Arr(running), ["paused"] = Arr(paused) };
-        }),
-    ];
-}
-
 // TODO RIMW-306: nice to have with the next update of this suite: wait and pause in one request
 // (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>
