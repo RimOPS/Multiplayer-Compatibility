@@ -47,6 +47,7 @@ internal sealed class SyncedModSettings
     private readonly Action<Mod> _fieldsChanged;
     private readonly Action _installedChanged;
     private readonly Action _sharedChanged;
+    private readonly Action<Faction> _changed;
 
     // What the fields held before the game's values replaced them: this player's own settings.
     private object[] _personal;
@@ -67,7 +68,8 @@ internal sealed class SyncedModSettings
     private bool _refused;
 
     private SyncedModSettings(string modId, Type modType, Setting[] settings, Setting[] windowSettings, bool shared,
-        Func<bool> savesOther, Action<Mod> fieldsChanged, Action installedChanged, Action sharedChanged)
+        Func<bool> savesOther, Action<Mod> fieldsChanged, Action installedChanged, Action sharedChanged,
+        Action<Faction> changed)
     {
         _modId = modId;
         _modType = modType;
@@ -78,6 +80,7 @@ internal sealed class SyncedModSettings
         _fieldsChanged = fieldsChanged;
         _installedChanged = installedChanged;
         _sharedChanged = sharedChanged;
+        _changed = changed;
         _shown = new object[settings.Length];
     }
 
@@ -102,11 +105,17 @@ internal sealed class SyncedModSettings
     /// then written, with the player's own values of the given settings. Only for what a player would miss: a file that
     /// differs from the host's makes Multiplayer stop the player's next join to ask about it.
     /// </param>
+    /// <param name="changed">
+    /// Runs once when a colony's change takes effect, in its command, so on every peer in the same tick, with the
+    /// colony. For what the game made from the old values, such as a building that copied one.
+    /// </param>
     /// <returns>The mod's settings, to read a colony's values from.</returns>
     public static SyncedModSettings Register(ModContentPack content, Type modType, Setting[] settings,
-        Action<Mod> fieldsChanged = null, Action installedChanged = null, Func<bool> savesOther = null)
+        Action<Mod> fieldsChanged = null, Action installedChanged = null, Func<bool> savesOther = null,
+        Action<Faction> changed = null)
     {
-        return Register(content, modType, settings, null, false, savesOther, fieldsChanged, installedChanged, null);
+        return Register(content, modType, settings, null, false, savesOther, fieldsChanged, installedChanged, null,
+            changed);
     }
 
     /// <summary>
@@ -134,9 +143,26 @@ internal sealed class SyncedModSettings
         return Register(content, modType, settings, windowSettings, true, null, null, installedChanged, changed);
     }
 
+    /// <summary>
+    /// Takes over settings that have no Mod class, with a window and a file of their own. The caller wraps whatever
+    /// changes them in <see cref="BeginEdit"/> and <see cref="EndEdit"/>, and whatever writes the file in
+    /// <see cref="BeginWrite"/> and <see cref="EndWrite"/>.
+    /// </summary>
+    /// <param name="content">The mod.</param>
+    /// <param name="settings">The settings, as the game reads them.</param>
+    /// <param name="windowSettings">
+    /// The same settings in the same order, for those whose value the window changes in place; it then needs a copy.
+    /// </param>
+    /// <returns>The mod's settings.</returns>
+    public static SyncedModSettings RegisterWithoutMod(ModContentPack content, Setting[] settings,
+        Setting[] windowSettings = null)
+    {
+        return Register(content, null, settings, windowSettings, false, null, null, null, null);
+    }
+
     private static SyncedModSettings Register(ModContentPack content, Type modType, Setting[] settings,
         Setting[] windowSettings, bool shared, Func<bool> savesOther, Action<Mod> fieldsChanged,
-        Action installedChanged, Action sharedChanged)
+        Action installedChanged, Action sharedChanged, Action<Faction> changed = null)
     {
         if (Mods.Count == 0)
         {
@@ -145,8 +171,13 @@ internal sealed class SyncedModSettings
 
         var id = content.ModMetaData.PackageIdNonUnique.ToLowerInvariant();
         var mod = new SyncedModSettings(id, modType, settings, windowSettings, shared, savesOther, fieldsChanged,
-            installedChanged, sharedChanged);
+            installedChanged, sharedChanged, changed);
         Mods.Add(mod);
+        if (modType == null)
+        {
+            return mod;
+        }
+
         MpCompat.harmony.Patch(AccessTools.DeclaredMethod(modType, nameof(Mod.DoSettingsWindowContents)),
             prefix: new HarmonyMethod(typeof(SyncedModSettings), nameof(PreDraw)),
             finalizer: new HarmonyMethod(typeof(SyncedModSettings), nameof(PostDraw)));
@@ -524,7 +555,7 @@ internal sealed class SyncedModSettings
     private void RestorePersonal(object[] personal)
     {
         WriteFields(personal);
-        _fieldsChanged?.Invoke(LoadedModManager.GetMod(_modType));
+        FieldsChanged();
         _installedChanged?.Invoke();
     }
 
@@ -540,15 +571,13 @@ internal sealed class SyncedModSettings
             return mod?.OwnsWindow != true;
         }
 
-        mod.SendEdits(Find.FactionManager.OfPlayer);
+        mod.SendEdits();
         if (mod._savesOther?.Invoke() != true)
         {
             return false;
         }
 
-        // Not simply the colony's values: a window that is drawing may hold a change that was not read yet.
-        __state = (mod, mod._settings.Select(s => s.Read()).ToArray());
-        mod.WriteFields(mod._personal);
+        __state = (mod, mod.BeginWrite());
         return true;
     }
 
@@ -557,7 +586,35 @@ internal sealed class SyncedModSettings
     {
         if (__state is var (mod, fields))
         {
-            mod.WriteFields(fields);
+            mod.EndWrite(fields);
+        }
+    }
+
+    /// <summary>
+    /// Puts the player's own values in place while their settings file is written. Always followed by
+    /// <see cref="EndWrite"/>.
+    /// </summary>
+    /// <returns>What the fields held; null outside a game with values for the mod, which needs nothing done.</returns>
+    public object[] BeginWrite()
+    {
+        if (_default == null)
+        {
+            return null;
+        }
+
+        // Not simply the colony's values: a window that is drawing may hold a change that was not read yet.
+        var fields = _settings.Select(s => s.Read()).ToArray();
+        WriteFields(_personal);
+        return fields;
+    }
+
+    /// <summary>Puts back what the fields held before <see cref="BeginWrite"/>.</summary>
+    /// <param name="fields">What that returned.</param>
+    public void EndWrite(object[] fields)
+    {
+        if (fields != null)
+        {
+            WriteFields(fields);
         }
     }
 
@@ -575,58 +632,74 @@ internal sealed class SyncedModSettings
     private static void PreDraw(Mod __instance, out SyncedModSettings __state)
     {
         var mod = ModOf(__instance);
-        __state = mod?._installed != null || mod?.OwnsWindow == true ? mod : null;
-        if (__state == null)
-        {
-            return;
-        }
-
-        var faction = Find.FactionManager.OfPlayer;
-        var record = mod._default == null ? null : mod.RecordOf(faction.loadID);
-        mod._edits.TryGetValue(mod.EditsKey(faction), out var edits);
-        for (var i = 0; i < mod._settings.Length; i++)
-        {
-            var current = record == null ? mod._settings[i].Read() : record[i];
-            mod._shown[i] = edits == null ? current : edits[i].Shown(current);
-            mod._windowSettings[i].Write(mod._shown[i]);
-        }
-
-        mod._fieldsChanged?.Invoke(__instance);
+        __state = mod?.BeginEdit() == true ? mod : null;
     }
 
     // A finalizer, so the colony's values come back even if the window throws; its changes are then dropped, and the
     // exception goes on.
-    private static void PostDraw(Mod __instance, SyncedModSettings __state, Exception __exception)
+    private static void PostDraw(SyncedModSettings __state, Exception __exception)
     {
-        if (__state == null)
+        __state?.EndEdit(__exception == null);
+    }
+
+    /// <summary>
+    /// Puts the values this player sees in place, for something of the interface that may change them. Always followed
+    /// by <see cref="EndEdit"/> if it returns true.
+    /// </summary>
+    /// <returns>Whether it did; false outside a game with values for the mod, where the fields are the player's.</returns>
+    public bool BeginEdit()
+    {
+        if (_installed == null && !OwnsWindow)
         {
-            return;
+            return false;
         }
 
         var faction = Find.FactionManager.OfPlayer;
+        var record = _default == null ? null : RecordOf(faction.loadID);
+        _edits.TryGetValue(EditsKey(faction), out var edits);
+        for (var i = 0; i < _settings.Length; i++)
+        {
+            var current = record == null ? _settings[i].Read() : record[i];
+            _shown[i] = edits == null ? current : edits[i].Shown(current);
+            _windowSettings[i].Write(_shown[i]);
+        }
+
+        FieldsChanged();
+        return true;
+    }
+
+    /// <summary>Takes this player's changes since <see cref="BeginEdit"/>, and puts the colony's values back.</summary>
+    /// <param name="keep">Whether to keep the changes; not after an exception.</param>
+    public void EndEdit(bool keep)
+    {
         try
         {
-            if (__exception == null)
+            if (keep)
             {
-                __state.ReadEdits(faction);
+                ReadEdits(Find.FactionManager.OfPlayer);
             }
         }
         finally
         {
             // Always, as the window wrote the fields without Install knowing. Nothing else reads a window's own copy.
-            if (!__state._shared)
+            if (!_shared)
             {
-                __state.InstallFields(__state._installed);
-                __state._fieldsChanged?.Invoke(__instance);
+                InstallFields(_installed);
+                FieldsChanged();
             }
         }
 
         // A slider's drag is one change, sent when it ends.
-        if (__exception == null && !IsMouseHeld())
+        if (keep && !IsMouseHeld())
         {
-            __state.SendEdits(faction);
-            __state.TellRefused();
+            SendEdits();
+            TellRefused();
         }
+    }
+
+    private void FieldsChanged()
+    {
+        _fieldsChanged?.Invoke(LoadedModManager.GetMod(_modType));
     }
 
     private int EditsKey(Faction faction)
@@ -669,7 +742,7 @@ internal sealed class SyncedModSettings
             edits[i].HasDraft = true;
         }
 
-        SendEdits(Find.FactionManager.OfPlayer);
+        SendEdits();
     }
 
     private Edit[] EditsOf(int key)
@@ -720,9 +793,11 @@ internal sealed class SyncedModSettings
         }
     }
 
-    private void SendEdits(Faction faction)
+    /// <summary>Sends this player's changes that were not sent yet, if there are any.</summary>
+    public void SendEdits()
     {
-        if (!MP.InInterface || !_edits.TryGetValue(EditsKey(faction), out var edits) || !edits.Any(e => e.HasDraft))
+        if (!MP.InInterface || _default == null
+            || !_edits.TryGetValue(EditsKey(Find.FactionManager.OfPlayer), out var edits) || !edits.Any(e => e.HasDraft))
         {
             return;
         }
@@ -775,6 +850,7 @@ internal sealed class SyncedModSettings
         mod._colonies[faction.loadID] = record;
         // The active colony is not always switched for the command, so nothing else may put the new values in place.
         Install(faction);
+        mod._changed?.Invoke(faction);
     }
 
     // The synced command for shared settings, which the server takes from the host only.

@@ -60,8 +60,10 @@ internal sealed class VfeSettlersSuite : CompatSuite
             new("VFESET02", "Client refuses to pay; no silver is taken, and the same raid comes in both games", RefuseAsync),
             new("VFESET03", "The colony has too little silver; nobody can choose to pay, and the client can refuse", TooLittleAsync),
             new("VFESET04", "Both players pay at the same time; the fee is taken once", BothPayAsync),
-            new("VFESET05", "Client rejoins while the thugs wait for an answer, then pays; both games lose the fee", RejoinAndPayAsync),
-            new("VFESET06", "Client rejoins while the thugs wait for an answer, then refuses; the same raid comes in both games", RejoinAndRefuseAsync),
+            new("VFESET05", "Client rejoins while the thugs wait for an answer, then pays; both games lose the fee",
+                () => WithOrdinaryPauseAsync(RejoinAndPayAsync)),
+            new("VFESET06", "Client rejoins while the thugs wait for an answer, then refuses; the same raid comes in both games",
+                () => WithOrdinaryPauseAsync(RejoinAndRefuseAsync)),
             new("VFESET07", "Client closes a letter they were reading when the thugs called; that answers nothing for the colony", LetterAsync),
             new("VFESET08", "Client turns in a living criminal; both games pay the bounty and the criminal is gone", () => TurnInAsync(dead: false)),
             new("VFESET09", "Client turns in a criminal's corpse; both games pay half of that and the corpse is gone", () => TurnInAsync(dead: true)),
@@ -208,6 +210,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
         await StartAsync();
         await UseSettingsAsync(client, ModId, [(setting, false)]);
         await host.RequestAsync("muffalo layout", "muffalo_layout", [], ct);
+        await BothHaveAsync();
         var before = await StateAsync("muffalo");
         // It looks for chemshine every 250 ticks.
         await RunAsync(1_500);
@@ -219,7 +222,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
 
         await UseSettingsAsync(client, ModId, [(setting, true)]);
         await WaitPair();
-        await RunUntilStoppedAsync("chemshine drunk", new JsonObject { ["within"] = 5_000 });
+        await RunAndStopAsync("chemshine drunk", new JsonObject { ["within"] = 5_000 });
         var on = await StateAsync("muffalo", m => (int)m["chemshine"]! < (int)before["chemshine"]!);
         return Evidence(("before", before), ("off", off), ("on", on));
     }
@@ -230,7 +233,8 @@ internal sealed class VfeSettlersSuite : CompatSuite
         await host.RequestAsync("make bounty", "bounty_made", [], ct);
         var bounty = await StateAsync("bounties", b => b["sites"]!.AsArray().Count == 1);
         await host.RequestAsync("wanted layout", "wanted_layout", new JsonObject { ["at_site"] = true }, ct);
-        await WaitPair();
+        // The client looks the site up in its own game.
+        await BothHaveAsync();
         await client.RequestAsync("name world object", "world_object_named", new JsonObject { ["name"] = Site, ["def"] = "Site" }, ct);
         await WaitPair();
         var sent = await SendCaravan(client, Caravan, Site, "AttackSettlement");
@@ -352,7 +356,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
 
         // The storyteller of a suite's game stands still, so the test has it fire the planned raid.
         await host.RequestAsync("bring raid", "raid_brought", [], ct);
-        await RunUntilStoppedAsync("raid arrived", new JsonObject { ["within"] = RaidTicks }, "Ultrafast");
+        await RunAndStopAsync("raid arrived", new JsonObject { ["within"] = RaidTicks }, "Ultrafast");
         var arrived = await StateAsync("fee", f => f["raiders"]!.AsArray().Count > 0 && f["raid_letters"]!.AsArray().Count == 1);
         return Check((int)planned["silver"]! == Silver, "Refusing took silver", ("planned", planned), ("arrived", arrived));
     }
@@ -361,6 +365,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
     {
         await StartAsync();
         await host.RequestAsync("wanted layout", "wanted_layout", layout, ct);
+        await BothHaveAsync();
         return await StateAsync("turn_in", condition);
     }
 
@@ -395,7 +400,7 @@ internal sealed class VfeSettlersSuite : CompatSuite
 
     private Task RunAsync(int ticks)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
     }
 
     // A state group of the test mod, once both peers agree on it and the condition holds.

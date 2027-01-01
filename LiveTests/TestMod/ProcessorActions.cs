@@ -27,7 +27,7 @@ public static partial class Actions
         }
 
         Sync.RegisterSyncMethod(typeof(Actions), nameof(FillProcessor));
-        StopConditions["after rare tick"] = request =>
+        ExactConditions["after rare tick"] = request =>
         {
             // A building ticks rarely when the game's tick and its ID leave the same remainder.
             var (id, offset) = (NamedThing(Str(request, "thing")).thingIDNumber, Int(request, "ticks", 0));
@@ -42,7 +42,7 @@ public static partial class Actions
 
         Sync.RegisterSyncMethod(typeof(Actions), nameof(FactoryLayout));
         StateGroups[Factory] = _ => FactoryState();
-        StopConditions["factory finished"] = _ => () => FactoryFinished.Count > 0;
+        ExactConditions["factory finished"] = _ => () => FactoryFinished.Count > 0;
         GuiHarmony.Patch(AccessTools.Method("PipeSystem.Process:ResetProcess"),
             postfix: new HarmonyMethod(typeof(Actions), nameof(NoteFinished)));
     }

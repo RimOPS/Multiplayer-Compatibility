@@ -54,20 +54,20 @@ public static partial class Actions
         StateGroups["sidearms"] = SidearmsState;
         StateGroups["sidearm_switches"] = SidearmSwitchesState;
         StateGroups["sidearm_settings"] = _ => SidearmSettingsState();
-        StopConditions["weapon held"] = request =>
+        ExactConditions["weapon held"] = request =>
         {
             var pawn = NamedPawn(Str(request, "pawn"));
             var weapon = Str(request, "weapon");
             var id = weapon == null ? -1 : NamedThing(weapon).thingIDNumber;
             return () => (pawn.equipment.Primary?.thingIDNumber ?? -1) == id;
         };
-        StopConditions["weapon carried"] = request =>
+        ExactConditions["weapon carried"] = request =>
         {
             var pawn = NamedPawn(Str(request, "pawn"));
             var weapon = NamedThing(Str(request, "weapon"));
             return () => pawn.inventory.innerContainer.Contains(weapon);
         };
-        StopConditions["weapon dropped"] = request =>
+        ExactConditions["weapon dropped"] = request =>
         {
             var weapon = NamedThing(Str(request, "weapon"));
             return () => weapon.Spawned;

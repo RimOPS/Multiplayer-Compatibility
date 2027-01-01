@@ -43,6 +43,9 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
     // How long to wait for the running game: a wait takes seconds, and a desync, which stops the game, is named after it.
     private const int RunSeconds = 60;
 
+    // At higher speeds, the games can stop some ticks late, in which a fight goes on.
+    private const string FightSpeed = "Normal";
+
     private static readonly Weapon _revolverInHand = new(Revolver, "Gun_Revolver", "equipped");
     private static readonly Weapon _knifeCarried = new(Knife, KnifeDef, "carried");
 
@@ -94,14 +97,15 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
                 () => CloseFightAsync(shooting: 0, dropsGun: true)),
             new("SS13", "A drafted colonist takes the better gun for a distant target on the same tick of both peers",
                 RangedSwitchAsync),
-            new("SS14", "Client rejoins; both peers remember the same, and the gizmo still works", RejoinAsync),
+            new("SS14", "Client rejoins; both peers remember the same, and the gizmo still works",
+                () => WithOrdinaryPauseAsync(RejoinAsync)),
             // The settings come last: without synced ones the peers part here.
             new("SS15", "Client switches the close range switch off in the mod's settings, and on again; both peers fight by it",
                 SettingsAsync) { NeedsWindow = true },
             new("SS16", "Client lowers the chance to keep a gun on the curve in the mod's settings; both peers drop it in the switch",
                 CurveAsync) { NeedsWindow = true },
             new("SS17", "Client picks a preset in the mod's settings, and rejoins; both peers have all its settings",
-                PresetAsync) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(PresetAsync)) { NeedsWindow = true },
             new("SS18", "Client takes the knife out of the allowed sidearms in the mod's settings, and puts it back; both peers "
                 + "have the same weapons", SelectionAsync) { NeedsWindow = true },
         ];
@@ -111,7 +115,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
     {
         // Pawn, weapon, intentional drop, and forget it: a remembered sidearm is picked up again at once.
         await Invoke(client, WeaponAssignment, "DropSidearm", args: ["colonist", "weapon", "true", "true"], select: "colonist");
-        await RunUntilStoppedAsync("weapon dropped", new JsonObject { ["weapon"] = "weapon" });
+        await RunAndStopAsync("weapon dropped", new JsonObject { ["weapon"] = "weapon" });
         return Arr(await WaitInspect(i => Spawned(i, "weapon")));
     }
 
@@ -121,7 +125,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
         await Select(client, Fighter);
         // The game's own option to equip it, which replaces the revolver, has the same key.
         var order = await RightClick(client, Knife, "Equip", "as sidearm");
-        await RunUntilStoppedAsync("weapon carried", new JsonObject { ["pawn"] = Fighter, ["weapon"] = Knife });
+        await RunAndStopAsync("weapon carried", new JsonObject { ["pawn"] = Fighter, ["weapon"] = Knife });
         var carried = await PeersAsync("The fighter must hold the revolver, and carry and remember the knife",
             f => Holds(f, Revolver) && Has(f, "carried", Knife) && Has(f, "remembered", KnifeKind));
         return new JsonObject { ["order"] = order.DeepClone(), ["carried"] = Arr(carried) };
@@ -276,7 +280,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
             f => Holds(f, Knife) && Has(f, "carried", Revolver) != dropsGun, dropsGun ? Revolver : null);
         var switches = await SwitchesAsync();
         // The rest of the fight, with the knife, goes the same way too.
-        await RunForAsync(300);
+        await RunForAsync(300, FightSpeed);
         var after = await PeersAsync("The peers must agree after the fight", _ => true);
         return new JsonObject { ["switched"] = Arr(switched), ["switches"] = switches, ["after"] = Arr(after) };
     }
@@ -290,7 +294,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
         await RunFightUntilHeldAsync(Rifle);
         var switched = await PeersAsync("The fighter must hold the rifle", f => Holds(f, Rifle) && Has(f, "carried", Pistol));
         var switches = await SwitchesAsync();
-        await RunForAsync(300);
+        await RunForAsync(300, FightSpeed);
         var after = await PeersAsync("The peers must agree after the shots", _ => true);
         return new JsonObject { ["switched"] = Arr(switched), ["switches"] = switches, ["after"] = Arr(after) };
     }
@@ -321,7 +325,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
         evidence["released"] = Arr(await PeersAsync("The mode must be ranged, and no weapon forced",
             f => Is(f, "mode", "Ranged") && Is(f, "forced", null)));
         // The new client game has noted no switch from before it joined, so only those that follow are compared.
-        evidence["drawn"] = await RunUntilHeldAsync(Pistol, since: (int)after[0]["state"]!["tick"]!);
+        evidence["drawn"] = await RunUntilHeldAsync(Pistol, since: (int)join["after"]![0]!["maps"]![0]!["ticks"]!);
         return evidence;
     }
 
@@ -332,7 +336,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
         return await WithCleanup(async () =>
         {
             evidence["off"] = await SetCloseCombatSwitchAsync(false);
-            await RunForAsync(300);
+            await RunForAsync(300, FightSpeed);
             evidence["fought_off"] = Arr(await PeersAsync("The fighter must keep the revolver, as the switch is off",
                 f => Holds(f, Revolver) && Has(f, "carried", Knife)));
             await LayOutFightAsync(shooting: 10);
@@ -522,22 +526,23 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
         await PeersAsync($"The fighter must be {(drafted ? "drafted" : "undrafted")}", f => IsOn(f, "drafted") == drafted);
     }
 
-    private Task RunForAsync(int ticks)
+    private Task RunForAsync(int ticks, string? speed = null)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks, ["clock"] = "map" }, timeoutSeconds: RunSeconds);
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks }, speed, RunSeconds);
     }
 
     // Until the mod gives the fighter this weapon in a fight, which starts at once.
     private Task RunFightUntilHeldAsync(string weapon)
     {
-        return RunUntilStoppedAsync("weapon held", new JsonObject { ["pawn"] = Fighter, ["weapon"] = weapon, ["within"] = 600 },
-            timeoutSeconds: RunSeconds);
+        return RunAndStopAsync("weapon held", new JsonObject { ["pawn"] = Fighter, ["weapon"] = weapon, ["within"] = 600 },
+            FightSpeed, RunSeconds);
     }
 
     // Colonists choose a weapon when they look for something to do, which the end of a stroll gives them.
+    // The speed is for SS14, where the ordinary pause would run at Normal: too slow for so many ticks in the time allowed.
     private async Task<JsonNode> RunUntilHeldAsync(string weapon, int since = 0)
     {
-        await RunUntilStoppedAsync("weapon held", new JsonObject { ["pawn"] = Fighter, ["weapon"] = weapon, ["within"] = 5000 },
+        await RunAndStopAsync("weapon held", new JsonObject { ["pawn"] = Fighter, ["weapon"] = weapon, ["within"] = 5000 },
             "Superfast", RunSeconds);
         var held = await PeersAsync($"The fighter must hold the {weapon}", f => Holds(f, weapon));
         return new JsonObject { ["held"] = Arr(held), ["switches"] = await SwitchesAsync(since) };

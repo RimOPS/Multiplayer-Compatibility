@@ -81,7 +81,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
             new("VF12", "Client drags a passenger to the driver's seat; both peers have them there, and the vehicle drives", MoveSeatAsync),
             new("VF13", "Client can use the turret only with a gunner; a burst does the same damage on both peers, and one stopped in time none",
                 TurretAsync) { NeedsWindow = true },
-            new("VF14", "Client rejoins with a crewed, part-fuelled, loaded vehicle; it is unchanged, and the client can drive it", RejoinAsync) { NeedsWindow = true },
+            new("VF14", "Client rejoins with a crewed, part-fuelled, loaded vehicle; it is unchanged, and the client can drive it",
+                () => WithOrdinaryPauseAsync(RejoinAsync)) { NeedsWindow = true },
             new("VF15", "Client has a colonist under anesthetic carried into the vehicle; both peers have them in a seat", HaulAsync),
             new("VF16", "Client picks a new colour; a colonist paints the vehicle in it on both peers", PaintAsync),
             new("VF17", "Client marks cells for vehicles to avoid, then to prefer, then clears them; both peers have the same",
@@ -143,7 +144,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await Task.Delay(500, ct);
         await UseAsync("fuel target", new JsonObject { ["value"] = 0.5 });
         var set = await PeersAsync(v => (double)v["fuel_target"]! == 0.5 && (double)v["fuel"]! == 0);
-        await RunAsync("vehicle fuel above", new JsonObject { ["value"] = 0 });
+        await RunAndStopAsync("vehicle fuel above", new JsonObject { ["value"] = 0 });
         await RunForAsync(300);
         var after = await PeersAsync();
         return Check((double)after["fuel_target"]! == 0.5 && (double)after["fuel"]! == Tank / 2 && Ground(after, Fuel) == 75 - (Tank / 2),
@@ -160,7 +161,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var idle = await PeersAsync();
         await UseAsync("auto refuel");
         var on = await PeersAsync(v => (bool)v["auto_refuel"]!);
-        await RunAsync("vehicle fuel above", new JsonObject { ["value"] = 5 });
+        await RunAndStopAsync("vehicle fuel above", new JsonObject { ["value"] = 5 });
         var after = await PeersAsync();
         return Check((double)idle["fuel"]! == 5 && Ground(idle, Fuel) == 75 && (double)after["fuel"]! == Tank && Ground(after, Fuel) == 0,
             "The colonist did not refuel only while it was on", ("off", off), ("idle", idle), ("on", on), ("after", after));
@@ -181,7 +182,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var before = await PeersAsync();
         await UseAsync("board", new JsonObject { ["pawn"] = "driver", ["seat"] = "driver" });
         await PeersAsync(v => v["boarding"]!.AsArray().Count == 1);
-        await RunAsync("vehicle aboard", new JsonObject { ["count"] = 1, ["seat"] = "driver", ["pawn"] = "driver" });
+        await RunAndStopAsync("vehicle aboard", new JsonObject { ["count"] = 1, ["seat"] = "driver", ["pawn"] = "driver" });
         var boarded = await PeersAsync(v => Sits(v, "driver", "driver") && v["boarding"]!.AsArray().Count == 0);
         await StartEngineAsync();
         await UseAsync("drive", new JsonObject { ["dx"] = 8 });
@@ -222,7 +223,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseAsync("drive", new JsonObject { ["dx"] = start[0] - 7 - Coordinates(driving)[0], ["queue"] = true });
         var queued = await PeersAsync(v => (int)v["queued_moves"]! == 1);
         // Towards the first stop, which a second order that replaced the first would never do, then on to the second.
-        await RunAsync("vehicle at", new JsonObject { ["x"] = start[0] + 5 });
+        await RunAndStopAsync("vehicle at", new JsonObject { ["x"] = start[0] + 5 });
         await RunToAsync(before, -7, 0);
         await RunForAsync(120);
         var after = await PeersAsync();
@@ -239,8 +240,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await RunOneCellAsync(before);
         var moving = await PeersAsync(v => (bool)v["moving"]! && Cell(v) != CellFrom(before, 12, 0));
         await UseAsync("engine");
-        // At normal speed: the order to stop must reach both games before the vehicle is much further.
-        await RunAsync("vehicle stopped", speed: "Normal");
+        await RunAndStopAsync("vehicle stopped");
         var stopped = await PeersAsync();
         await RunForAsync(200);
         var after = await PeersAsync();
@@ -268,7 +268,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseAsync("drive", new JsonObject { ["dx"] = 6 });
         try
         {
-            await RunToAsync(before, dx, 0);
+            // At Superfast, the speed at which the case is known to fail without the fix.
+            await RunToAsync(before, dx, 0, "Superfast");
             await WaitPeersAsync(new JsonObject { ["vehicle_moves"] = true }, []);
             await PeersAsync(v => Cell(v) == CellFrom(before, dx, 0));
         }
@@ -305,7 +306,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await LayOutAsync(new JsonObject { ["fuel"] = Tank });
         await UseAsync("board together", new JsonObject { ["pawns"] = new JsonArray("driver", "gunner") });
         var ordered = await PeersAsync(v => v["boarding"]!.AsArray().Count == 2);
-        await RunAsync("vehicle aboard", new JsonObject { ["count"] = 2 });
+        await RunAndStopAsync("vehicle aboard", new JsonObject { ["count"] = 2 });
         var after = await PeersAsync();
         return Check(Aboard(after) == 2 && HasSeat(after, "driver") && HasSeat(after, "gunner"),
             "They did not both take a seat", ("ordered", ordered), ("after", after));
@@ -336,7 +337,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await PeersAsync(v => ToLoad(v, "wood") == 0);
         await UseAsync("load dialog", new JsonObject { ["thing"] = "wood", ["count"] = 40 });
         var accepted = await PeersAsync(v => ToLoad(v, "wood") == 40);
-        await RunAsync("vehicle cargo", new JsonObject { ["def"] = Wood, ["count"] = 40 });
+        await RunAndStopAsync("vehicle cargo", new JsonObject { ["def"] = Wood, ["count"] = 40 });
         await RunForAsync(200);
         var loaded = await PeersAsync();
         await UseAsync("drop", new JsonObject { ["def"] = Wood });
@@ -356,7 +357,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var idle = await PeersAsync();
         await UseAsync("load", new JsonObject { ["thing"] = "wood" });
         await PeersAsync(v => ToLoad(v, "wood") == 30);
-        await RunAsync("vehicle cargo", new JsonObject { ["def"] = Wood, ["count"] = 30 });
+        await RunAndStopAsync("vehicle cargo", new JsonObject { ["def"] = Wood, ["count"] = 30 });
         var loaded = await PeersAsync();
         return Check(Cargo(idle, Wood) == 0 && Ground(idle, Wood) == 30 && Cargo(loaded, Wood) == 30 && Ground(loaded, Wood) == 0,
             "The wood was not loaded only while it was ordered", ("ordered", ordered), ("cancelled", cancelled), ("idle", idle), ("loaded", loaded));
@@ -391,7 +392,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseAsync("aim");
         var aimed = await PeersAsync(v => v["turret_target"] is not null);
         // One order is one burst, after which the turret drops its target.
-        await RunAsync("vehicle fired", new JsonObject { ["shells"] = (int)loaded["shells"]!, ["burst_over"] = true });
+        await RunAndStopAsync("vehicle fired", new JsonObject { ["shells"] = (int)loaded["shells"]!, ["burst_over"] = true });
         await RunForAsync(120);
         var fired = await PeersAsync();
         await UseAsync("aim");
@@ -402,7 +403,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var after = await PeersAsync();
         // It could have fired all along: the same order, not stopped, does.
         await UseAsync("aim");
-        await RunAsync("vehicle fired", new JsonObject { ["shells"] = (int)after["shells"]! });
+        await RunAndStopAsync("vehicle fired", new JsonObject { ["shells"] = (int)after["shells"]! });
         return Check((int?)fired["wall"] < (int?)loaded["wall"] && (int)after["shells"]! == (int)fired["shells"]!
                 && (int?)after["wall"] == (int?)fired["wall"],
             "The turret did not fire a burst, or fired after the stop",
@@ -443,10 +444,11 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await LayOutAsync(new JsonObject { ["asleep"] = "passenger", ["work"] = Hauling });
         await UseAsync("haul", new JsonObject { ["pawn"] = "passenger" });
         var ordered = await PeersAsync(v => ToLoad(v, "passenger") == 1 && Aboard(v) == 0);
-        await RunAsync("vehicle aboard", new JsonObject { ["count"] = 1 });
+        // The next search for hauling work clears the passenger from the loading list after boarding.
+        await RunAndStopAsync("vehicle aboard", new JsonObject { ["count"] = 1, ["loading_complete"] = true });
         var after = await PeersAsync();
         return Check(Sits(after, "passenger", "passenger") && ToLoad(after, "passenger") == 0,
-            "The colonist was not put in the passenger's seat", ("ordered", ordered), ("after", after));
+            "The passenger is missing from their seat or still on the loading list", ("ordered", ordered), ("after", after));
     }
 
     private async Task<JsonNode> PaintAsync()
@@ -455,7 +457,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var before = await PeersAsync(v => v["color_to_paint"] is null);
         await UseAsync("paint", new JsonObject { ["red"] = 0.75, ["green"] = 0.25, ["blue"] = 0.5 });
         var picked = await PeersAsync(v => v["color_to_paint"] is not null && Color(v) == Color(before));
-        await RunAsync("vehicle painted");
+        await RunAndStopAsync("vehicle painted");
         var after = await PeersAsync();
         return Check(Color(after) == (string?)picked["color_to_paint"] && Color(after) != Color(before),
             "The vehicle was not painted", ("before", before), ("picked", picked), ("after", after));
@@ -508,12 +510,12 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var before = await PeersAsync(v => !(bool)v["deployed"]!);
         await StartEngineAsync();
         await UseAsync("deploy");
-        await RunAsync("vehicle deployed", new JsonObject { ["deployed"] = true });
+        await RunAndStopAsync("vehicle deployed", new JsonObject { ["deployed"] = true });
         var deployed = await PeersAsync(v => (bool)v["deployed"]!);
         await RunForAsync(120);
         var held = await PeersAsync();
         await UseAsync("deploy");
-        await RunAsync("vehicle deployed", new JsonObject { ["deployed"] = false });
+        await RunAndStopAsync("vehicle deployed", new JsonObject { ["deployed"] = false });
         var packed = await PeersAsync(v => !(bool)v["deployed"]!);
         await UseAsync("drive", new JsonObject { ["dx"] = 6 });
         await RunToAsync(before, 6, 0);
@@ -535,18 +537,18 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseWorldAsync("go", new JsonObject { ["steps"] = 2 });
         var ordered = await WorldAsync(w => (bool)Caravan(w)!["moving"]!);
         var goal = (int)Caravan(ordered)!["destination"]!;
-        await RunUntilStoppedAsync("vehicle caravan left", new JsonObject { ["tile"] = Tile(before) }, "Superfast");
+        await RunAndStopAsync("vehicle caravan left", new JsonObject { ["tile"] = Tile(before) });
         await UseWorldAsync("pause");
         var paused = await WorldAsync(w => (bool)Caravan(w)!["paused"]!);
         await RunForAsync(300);
         var waited = await WorldAsync();
         await UseWorldAsync("pause");
         await WorldAsync(w => !(bool)Caravan(w)!["paused"]!);
-        await RunAsync("vehicle caravan stopped", new JsonObject { ["tile"] = goal });
+        await RunAndStopAsync("vehicle caravan stopped", new JsonObject { ["tile"] = goal });
         var arrived = await WorldAsync();
         await UseWorldAsync("repair");
         await WorldAsync(w => (bool)Caravan(w)!["repairing"]!);
-        await RunAsync("vehicle caravan repaired");
+        await RunAndStopAsync("vehicle caravan repaired");
         var after = await WorldAsync();
         return Check(Tile(paused) != goal && (double)Caravan(waited)!["cost_left"]! == (double)Caravan(paused)!["cost_left"]!
                 && Tile(arrived) == goal && WorldHealth(after) > WorldHealth(arrived),
@@ -567,11 +569,11 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var left = await WorldAsync(w => Caravan(w) is null && w["left_vehicles"]!.AsArray().Count == 1
             && w["caravans"]!.AsArray().Count == 1 && w["caravans"]![0]!["on_foot"]!.AsArray().Count == 2);
         await UseWorldAsync("recover vehicle");
-        await RunAsync("vehicle caravan");
+        await RunAndStopAsync("vehicle caravan");
         var recovered = await WorldAsync(w => w["left_vehicles"]!.AsArray().Count == 0 && w["caravans"]!.AsArray().Count == 1);
         await UseWorldAsync("go", new JsonObject { ["steps"] = 1 });
         await WorldAsync(w => (bool)Caravan(w)!["moving"]!);
-        await RunAsync("vehicle caravan left", new JsonObject { ["tile"] = Tile(before) });
+        await RunAndStopAsync("vehicle caravan left", new JsonObject { ["tile"] = Tile(before) });
         var after = await WorldAsync();
         return Check((int)Caravan(after)!["vehicles"]![0]!["cargo"]![Wood]! == 20, "The vehicle did not come back as it was left",
             ("before", before), ("left", left), ("recovered", recovered), ("after", after));
@@ -587,9 +589,9 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await ChooseRouteAsync();
         await SendAsync();
         var sent = await WorldAsync(w => w["forming"]!.AsArray().Count == 0);
-        await RunUntilStoppedAsync("vehicle caravan", speed: "Superfast");
+        await RunAndStopAsync("vehicle caravan");
         var formed = await WorldAsync();
-        await RunAsync("vehicle caravan left", new JsonObject { ["tile"] = Tile(formed), ["or_stopped"] = true });
+        await RunAndStopAsync("vehicle caravan left", new JsonObject { ["tile"] = Tile(formed), ["or_stopped"] = true });
         var after = await WorldAsync();
         var vehicle = Caravan(formed)!["vehicles"]![0]!;
         return Check(Sits(vehicle, "driver", "driver") && Sits(vehicle, "passenger", "passenger") && Tile(after) != Tile(formed),
@@ -609,7 +611,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await ChooseRouteAsync();
         await SendAsync();
         var sent = await WorldAsync(w => w["forming"]!.AsArray().Count == 0);
-        await RunAsync("caravans", new JsonObject { ["count"] = 1 });
+        await RunAndStopAsync("caravans", new JsonObject { ["count"] = 1 });
         var after = await WorldAsync();
         return Check(after["caravans"]![0]!["on_foot"]!.AsArray().Count == 2 && !(bool)after["caravans"]![0]!["vehicle_caravan"]!,
             "The two did not leave as a caravan", ("chosen", chosen), ("sent", sent), ("after", after));
@@ -626,13 +628,13 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var windows = await HostWindowsAsync();
         await UseWorldAsync("launch", new JsonObject { ["steps"] = 5 });
         var launched = await WorldAsync(w => !(bool)w["flyer_on_map"]!);
-        await RunAsync("flying");
+        await RunAndStopAsync("flying");
         var flying = await WorldAsync();
         var windowsAfter = await HostWindowsAsync();
         // The window of another vehicle on the map: the client's count and accept reach its own cargo.
         await UseAsync("load dialog", new JsonObject { ["thing"] = "wood", ["count"] = 40 });
         await PeersAsync(v => ToLoad(v, "wood") == 40);
-        await RunAsync("vehicle cargo", new JsonObject { ["def"] = Wood, ["count"] = 40 });
+        await RunAndStopAsync("vehicle cargo", new JsonObject { ["def"] = Wood, ["count"] = 40 });
         var loaded = await PeersAsync();
         return Check(windows.AsArray().Count == 1 && windowsAfter.AsArray().Count == 0 && (int)flying["loading"]! == 0 && Cargo(loaded, Wood) == 40,
             "The host's window, or its hold on the map, outlived the launch",
@@ -709,7 +711,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var rejoinedWindow = await FormWindowAsync(client);
         await ChooseRouteAsync();
         await SendAsync();
-        await RunAsync("vehicle caravan");
+        await RunAndStopAsync("vehicle caravan");
         var after = await WorldAsync();
         var vehicle = Caravan(after)!["vehicles"]![0]!;
         return Check(hostWindow["seats"]!.AsArray().Count == 2 && JsonNode.DeepEquals(hostWindow, clientWindow)
@@ -732,7 +734,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseWorldAsync("leave now");
         var leaving = await WorldAsync(w => w["gathering"]!.AsArray().Count == 1
             && (string)w["gathering"]![0]! != (string)again["gathering"]![0]!);
-        await RunAsync("vehicle caravan");
+        await RunAndStopAsync("vehicle caravan");
         var after = await WorldAsync();
         return Check(Caravan(stayed) is null, "The cancelled caravan left",
             ("gathering", gathering), ("cancelled", cancelled), ("stayed", stayed), ("again", again), ("leaving", leaving), ("after", after));
@@ -762,7 +764,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseWorldAsync("launch", new JsonObject { ["to"] = "camp", ["option"] = "LandInExistingMap" });
         await UseWorldAsync("landing place");
         await WorldAsync(w => !(bool)w["flyer_on_map"]!);
-        await RunAsync("flyer on a map");
+        await RunAndStopAsync("flyer on a map");
         var after = await WorldAsync();
         return Check((string?)after["flyer_at"] != (string?)before["flyer_at"], "The vehicle is still where it was", ("before", before), ("after", after));
     }
@@ -773,8 +775,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         layout["flyer_cargo"] = new JsonObject { [Steel] = 30, [Wood] = 20 };
         await LayOutAsync(layout);
         await UseWorldAsync("launch", new JsonObject { ["steps"] = 14 });
-        // About 250 ticks in the air, so a pause that comes late still finds it flying.
-        await RunAsync("flying");
+        // About 250 ticks in the air, so it still flies after the stop.
+        await RunAndStopAsync("flying");
         var flying = await WorldAsync();
         await UseWorldAsync("drop in flight", new JsonObject { ["def"] = Steel, ["count"] = 10 });
         await WorldAsync(w => (int?)w["flying"]![0]!["vehicle"]!["cargo"]![Steel] == 20);
@@ -782,7 +784,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var dropped = await WorldAsync(w => w["flying"]![0]!["vehicle"]!["cargo"]![Wood] is null);
         await UseWorldAsync("launch", new JsonObject { ["steps"] = 10 });
         var turned = await WorldAsync(w => !JsonNode.DeepEquals(w["flying"]![0]!["to"], flying["flying"]![0]!["to"]));
-        await RunAsync("flight over");
+        await RunAndStopAsync("flight over");
         var after = await WorldAsync();
         return Check(after["caravans"]!.AsArray().Count == 1
                 && (int)after["caravans"]![0]!["tile"]! == (int)turned["flying"]![0]!["to"]!.AsArray().Last()!,
@@ -796,7 +798,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await host.RequestAsync("place settlement", "settlement_placed", new JsonObject { ["steps"] = 3 }, ct);
         await WorldAsync(w => w["settlement_tile"] is not null);
         await UseWorldAsync("launch", new JsonObject { ["to"] = "settlement", ["option"] = "VF_AttackAndTargetLanding" });
-        await RunAsync("waiting to land");
+        await RunAndStopAsync("waiting to land");
         var waiting = await WorldAsync();
         await client.RequestAsync("select", "selected", new JsonObject { ["things"] = new JsonArray() }, ct);
         await WarmJoinAsync();
@@ -805,7 +807,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseWorldAsync("land");
         await UseWorldAsync("landing place");
         await WorldAsync(w => (int)w["waiting_to_land"]! == 0);
-        await RunAsync("flyer on a map");
+        await RunAndStopAsync("flyer on a map");
         var after = await WorldAsync();
         return Check((int)after["maps"]! == (int)waiting["maps"]!, "The settlement's map is gone", ("waiting", waiting), ("after", after));
     }
@@ -818,8 +820,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await UseWorldAsync("launch", new JsonObject { ["to"] = "settlement", ["option"] = "AttackAndDropAtEdge" });
         await WorldAsync(w => !(bool)w["flyer_on_map"]!);
         // The settlement's map starts paused.
-        await RunAsync("new map");
-        await RunAsync("flyer on a map");
+        await RunAndStopAsync("new map");
+        await RunAndStopAsync("flyer on a map");
         var after = await WorldAsync();
         return Check((int)after["maps"]! == (int)before["maps"]! + 1, "The vehicle did not land at the settlement", ("before", before), ("after", after));
     }
@@ -833,7 +835,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await host.RequestAsync("place settlement", "settlement_placed", new JsonObject { ["steps"] = 3, ["friendly"] = true }, ct);
         await WorldAsync(w => w["settlement_tile"] is not null);
         await UseWorldAsync("launch", new JsonObject { ["to"] = "settlement", ["option"] = "TradeWith" });
-        await RunAsync("trade open");
+        await RunAndStopAsync("trade open");
         var trading = await WorldAsync(w => w["trades"]!.AsArray().Count == 1);
         var bought = (string)(await UseWorldAsync("buy"))!;
         var chosen = await WorldAsync(w => w["trades"]![0]!["chosen"]!.AsArray().Count == 1);
@@ -857,7 +859,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await host.RequestAsync("place settlement", "settlement_placed", new JsonObject { ["steps"] = 3, ["friendly"] = true }, ct);
         var before = await WorldAsync(w => w["goodwill"] is not null);
         await UseWorldAsync("launch", new JsonObject { ["to"] = "settlement", ["option"] = "VisitSettlement" });
-        await RunUntilStoppedAsync("vehicle caravan", speed: "Superfast");
+        await RunAndStopAsync("vehicle caravan");
         var visiting = await WorldAsync(w => Tile(w) == (int)w["settlement_tile"]! && w["trades"]!.AsArray().Count == 0);
         await UseWorldAsync("trade");
         await WorldAsync(w => w["trades"]!.AsArray().Count == 1);
@@ -880,9 +882,9 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var before = await WorldAsync(w => (bool)w["flyer_on_map"]! && w["site_tile"] is not null);
         await UseWorldAsync("launch", new JsonObject { ["to"] = "site", ["option"] = "VF_LandVehicleEdge" });
         await WorldAsync(w => !(bool)w["flyer_on_map"]!);
-        await RunUntilStoppedAsync("new map", speed: "Superfast");
+        await RunAndStopAsync("new map");
         // The new map has a clock of its own, which starts paused.
-        await RunUntilStoppedAsync("flyer on another map", speed: "Superfast");
+        await RunAndStopAsync("flyer on another map");
         var after = await WorldAsync();
         return Check((int)after["maps"]! == (int)before["maps"]! + 1 && (string?)after["flyer_at"] != (string?)before["flyer_at"],
             "The vehicle did not land at the site", ("before", before), ("after", after));
@@ -905,8 +907,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await WorldAsync(w => !(bool)w["flyer_on_map"]!);
         await client.RequestAsync("look at camp", "looking_at_camp", [], ct);
         var viewed = await ViewedMapsAsync();
-        await RunUntilStoppedAsync("new map", speed: "Superfast");
-        await RunUntilStoppedAsync("flyer on another map", speed: "Superfast");
+        await RunAndStopAsync("new map");
+        await RunAndStopAsync("flyer on another map");
         var after = await WorldAsync();
         var viewedAfter = await ViewedMapsAsync();
         return Check((int)after["maps"]! == (int)before["maps"]! + 1 && (string?)after["flyer_at"] != (string?)before["flyer_at"]
@@ -933,8 +935,9 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var costs = new JsonObject { ["vehicle_world_costs"] = true };
         await host.RequestAsync("approach midnight", "approached_midnight", [], ct);
         await WaitPeersAsync(costs, [], r => Changes(r).Count == 0);
-        // Well past the change, so that costs which come late on one peer are there too.
-        await RunForAsync(600);
+        // Well past the change, so that costs which come late on one peer are there too. At Superfast, to give the thread that
+        // works them out without the fix the time to come late.
+        await RunForAsync(600, "Superfast");
         var after = (await WaitPeersAsync(costs, []))[0];
         return Check(Changes(after).Count == 1, "The costs did not change once", ("after", after));
 
@@ -947,11 +950,11 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         var before = await PeersAsync(v => !(bool)v["fishing"]!);
         await UseAsync("fish");
         await PeersAsync(v => (bool)v["fishing"]!);
-        await RunAsync("vehicle catch", new JsonObject { ["def"] = Fish });
+        await RunAndStopAsync("vehicle catch", new JsonObject { ["def"] = Fish });
         var caught = await PeersAsync(v => Catch(v) > 0);
         await UseAsync("fish");
         var stopped = await PeersAsync(v => !(bool)v["fishing"]!);
-        await RunForAsync(7000, "Ultrafast");
+        await RunForAsync(7000);
         var after = await PeersAsync();
         return Check(Catch(before) == 0 && Catch(after) == Catch(stopped), "The boat went on catching after the stop",
             ("before", before), ("caught", caught), ("stopped", stopped), ("after", after));
@@ -966,7 +969,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         // The client has the boat selected from here on; the host has nothing selected.
         await UseAsync("disembark", new JsonObject { ["pawn"] = "driver" });
         var empty = await PeersAsync(v => Aboard(v) == 0);
-        await RunForAsync(7000, "Ultrafast");
+        await RunForAsync(7000);
         var after = await PeersAsync();
         return Check(!(bool)after["fishing"]! && Catch(after) == 0, "An empty boat fishes", ("empty", empty), ("after", after));
     }
@@ -993,13 +996,13 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await StartEngineAsync();
         var before = await PeersAsync(v => (int)v["shells"]! > 6 && (bool)v["turret_usable"]!);
         await UseAsync("aim");
-        await RunAsync("vehicle fired", new JsonObject { ["shells"] = (int)before["shells"]!, ["burst_over"] = true });
+        await RunAndStopAsync("vehicle fired", new JsonObject { ["shells"] = (int)before["shells"]!, ["burst_over"] = true });
         await RunForAsync(200);
         var single = await PeersAsync();
         await UseAsync("fire mode");
         var switched = await PeersAsync(v => (string?)v["fire_mode"] != (string?)before["fire_mode"]);
         await UseAsync("aim");
-        await RunAsync("vehicle fired", new JsonObject { ["shells"] = (int)single["shells"]!, ["burst_over"] = true });
+        await RunAndStopAsync("vehicle fired", new JsonObject { ["shells"] = (int)single["shells"]!, ["burst_over"] = true });
         await RunForAsync(200);
         var burst = await PeersAsync();
         var (one, many) = ((int)before["shells"]! - (int)single["shells"]!, (int)single["shells"]! - (int)burst["shells"]!);
@@ -1012,6 +1015,8 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await LayOutAsync([]);
         var before = await WorldAsync();
         var used = await UseSettingsAsync(client, ModId, [(RoadCheckbox, false)]);
+        // The new costs come with the first tick that has the setting.
+        await WorldAsync(w => !(bool)w["roads_ignore_biomes"]!);
         await RunForAsync(30);
         var changed = await WorldAsync(w => (double)w["road_cost"]! != (double)before["road_cost"]!);
         await client.RequestAsync("select", "selected", new JsonObject { ["things"] = new JsonArray() }, ct);
@@ -1019,6 +1024,7 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await ClearLogAsync();
         var joined = await WorldAsync();
         await UseSettingsAsync(client, ModId, [(RoadCheckbox, true)]);
+        await WorldAsync(w => (bool)w["roads_ignore_biomes"]!);
         await RunForAsync(30);
         var after = await WorldAsync(w => (double)w["road_cost"]! == (double)before["road_cost"]!);
         return Check((double)joined["road_cost"]! == (double)changed["road_cost"]!, "The rejoin changed the cost",
