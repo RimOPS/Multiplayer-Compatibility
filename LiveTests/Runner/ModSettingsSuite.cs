@@ -183,7 +183,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(TripMidGameAsync)) { NeedsWindow = true },
             new("SET01c", "Client rejoins after the change to Caravan Mood Buff; a new caravan member's mood still falls on "
                 + "both peers",
-                () => MidGameAsync(TripAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(TripAfterRejoinAsync))) { NeedsWindow = true },
             new("SET01d", "Client resets Caravan Mood Buff's traveling effect and changes how long a won battle is "
                 + "remembered; both peers have both, and a caravan member's mood rises",
                 () => MidGameAsync(TripAfterResetAsync)) { NeedsWindow = true },
@@ -191,7 +191,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(TripColoniesAsync)),
             new("SET01f", "Client joins while Caravan Mood Buff lets a won battle be remembered for no time; once it is "
                 + "for 2 days, a colonist remembers one on both peers",
-                () => MidGameAsync(MemoryOfNoDaysAsync)),
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(MemoryOfNoDaysAsync))),
             new("SET02b", "Client raises Realistic Rooms' somewhat-spacious threshold mid-game; the 5x5 bedroom is only "
                 + "average-sized on both peers",
                 () => MidGameAsync(RoomStageMidGameAsync)) { NeedsWindow = true },
@@ -233,7 +233,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(TradeMidGameAsync)) { NeedsWindow = true },
             new("SET06c", "Client changes what selling teaches and rejoins; the negotiator of a deal that buys and sells "
                 + "learns by both multipliers on both peers",
-                () => MidGameAsync(TradeAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(TradeAfterRejoinAsync))) { NeedsWindow = true },
             new("SET06d", "Two colonies each keep their own Social Experience from Trade settings as the game switches "
                 + "between them",
                 () => MidGameAsync(TradeColoniesAsync)),
@@ -472,7 +472,8 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         // once its colonist has destroyed it, and a colonist who walks about drops trash now and then.
         await host.RequestAsync("destroy", "destroyed", new JsonObject
         {
-            ["names"] = new JsonArray("set02d looker", "set05a log", "set05a destroyer", "set01f veteran", "set01f recruit"),
+            ["names"] = new JsonArray("set02d looker", "set05a log", "set05a destroyer", "set01f veteran", "set01f recruit",
+                "set01f rookie"),
             ["if_present"] = true, ["defs"] = new JsonArray("Filth_Dirt", "Filth_Trash"),
         }, ct);
         // No work, so they do not clean.
@@ -700,6 +701,11 @@ internal sealed partial class ModSettingsSuite : CompatSuite
             ["name"] = cutter, ["near"] = table, ["work"] = new JsonArray("Crafting", "Art"), ["only"] = true, ["joy"] = 1,
         }, ct);
         await WaitInspect(i => Spawned(i, cutter));
+        // From level 10 a skill decays every 200 ticks, at a high level by more than the chunk teaches.
+        await host.RequestAsync("skill", "skill_set", new JsonObject
+        {
+            ["pawn"] = cutter, ["skill"] = "Artistic", ["level"] = 5,
+        }, ct);
         await host.RequestAsync("add bill", "bill_added", new JsonObject
         {
             ["on"] = table, ["recipe"] = GraniteBlocks, ["pawn"] = cutter,

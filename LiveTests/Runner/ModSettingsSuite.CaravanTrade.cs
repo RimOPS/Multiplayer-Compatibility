@@ -69,7 +69,7 @@ internal sealed partial class ModSettingsSuite
         var switched = (JsonObject)(await host.RequestAsync("settings colonies", "settings_colonies", new JsonObject
         {
             ["mod"] = CaravanMood,
-            ["defs"] = new JsonArray(MoodDefs.Select(d => (JsonNode?)("ThoughtDef/" + d)).ToArray()),
+            ["defs"] = new JsonArray(_moodDefs.Select(d => (JsonNode?)("ThoughtDef/" + d)).ToArray()),
             ["values"] = MoodSettings("-1", "-2", "-3", "-4", "0.5", "-6", "0"),
         }, ct)).DeepClone();
         return await SettingsColoniesAsync(switched,
@@ -83,13 +83,14 @@ internal sealed partial class ModSettingsSuite
     // while it is for none.
     private async Task<JsonNode> MemoryOfNoDaysAsync()
     {
-        // Each remembers one battle at most, so the later ones are another's.
+        // A colonist remembers one battle at most, so each award goes to another.
         const string Veteran = "set01f veteran";
         const string Recruit = "set01f recruit";
+        const string Rookie = "set01f rookie";
         await host.InvokeAsync("pause", ct);
         await SetColonySettingsAsync(new JsonObject { ["CaravanBattleWon_DurationDays"] = "2" }, CaravanMood);
         await WaitDefValuesAsync((BattleWonDays, 2));
-        foreach (var name in new[] { Veteran, Recruit })
+        foreach (var name in new[] { Veteran, Recruit, Rookie })
         {
             await host.RequestAsync("colonist", "spawned", new JsonObject
             {
@@ -101,7 +102,7 @@ internal sealed partial class ModSettingsSuite
 
         await BothHaveAsync();
         await UndecideMemoryAsync(host);
-        var first = await RememberBattleAsync(Veteran, 1);
+        var first = await RememberBattleAsync(Veteran);
 
         await SetColonySettingsAsync(new JsonObject { ["CaravanBattleWon_DurationDays"] = "0" }, CaravanMood);
         await WaitDefValuesAsync((BattleWonDays, 0));
@@ -110,15 +111,15 @@ internal sealed partial class ModSettingsSuite
         await host.InvokeAsync("pause", ct);
         await WaitDefValuesAsync((BattleWonDays, 0));
         await UndecideMemoryAsync(client);
-        // The memory of no days may be gone at the next tick, so one follows that lasts.
-        await RememberBattleAsync(Recruit, null);
+        var ofNoDays = await RememberBattleAsync(Recruit);
         await SetColonySettingsAsync(new JsonObject { ["CaravanBattleWon_DurationDays"] = "2" }, CaravanMood);
         await WaitDefValuesAsync((BattleWonDays, 2));
-        var last = await RememberBattleAsync(Recruit, 1);
+        var last = await RememberBattleAsync(Rookie);
         return new JsonObject
         {
             ["first"] = first,
             ["join"] = join,
+            ["of_no_days"] = ofNoDays,
             ["last"] = last,
         };
     }
@@ -129,37 +130,49 @@ internal sealed partial class ModSettingsSuite
         await peer.RequestAsync("undecide memory", "memory_undecided", new JsonObject { ["thought"] = BattleWon }, ct);
     }
 
-    // Has the pawn remember a won battle; both peers must then agree on its memories, with at least so many of them.
-    private async Task<JsonNode> RememberBattleAsync(string pawn, int? atLeast)
+    // Has a pawn who remembers no won battle remember one. The game is paused, so even a memory of no days is still there.
+    private async Task<JsonNode> RememberBattleAsync(string pawn)
     {
         var state = new JsonObject { ["memories"] = new JsonArray(pawn) };
         return await NamingDivergenceAsync<JsonNode>(state, async () =>
         {
+            var before = await WaitPeersAsync(state, []);
             await client.RequestAsync("give memory", "memory_given", new JsonObject
             {
                 ["pawn"] = pawn,
                 ["thought"] = BattleWon,
             }, ct);
-            var peers = await WaitPeersAsync(state, []);
-            var count = peers[0]["state"]!["memories"]![pawn]!.AsArray().Count(m => (string?)m == BattleWon);
-            if (count < atLeast)
+            var after = await WaitPeersAsync(state, []);
+            var evidence = new JsonObject
             {
-                throw new CaseFailure($"{pawn} remembers {count} won battles on both peers, not {atLeast}", Arr(peers));
+                ["before"] = Arr(before),
+                ["after"] = Arr(after),
+            };
+            var (had, has) = (BattlesRemembered(before[0], pawn), BattlesRemembered(after[0], pawn));
+            if ((had != 0) || (has != 1))
+            {
+                throw new CaseFailure($"{pawn} remembered {had} won battles before the award and {has} after it on both "
+                    + "peers, not 0 and 1", evidence);
             }
 
-            return Arr(peers);
+            return evidence;
         });
     }
 
+    private static int BattlesRemembered(JsonObject report, string pawn)
+    {
+        return report["state"]!["memories"]![pawn]!.AsArray().Count(m => (string?)m == BattleWon);
+    }
+
     // The mod's settings in the order of its window, and the def field that each one is.
-    private static readonly string[] MoodSettingNames =
+    private static readonly string[] _moodSettingNames =
     [
         "CaravanEventActive_MoodEffect", "CaravanTraveling_MoodEffect", "CaravanForming_MoodEffect",
         "CaravanEventSuccess_MoodEffect", "CaravanEventSuccess_DurationDays", "CaravanBattleWon_MoodEffect",
         "CaravanBattleWon_DurationDays",
     ];
 
-    private static readonly string[] MoodDefs =
+    private static readonly string[] _moodDefs =
     [
         "CaravanEventActive.stages.0.baseMoodEffect", "CaravanTraveling.stages.0.baseMoodEffect",
         "CaravanForming.stages.0.baseMoodEffect", "CaravanEventSuccess.stages.0.baseMoodEffect",
@@ -168,12 +181,12 @@ internal sealed partial class ModSettingsSuite
 
     private static JsonObject MoodSettings(params string[] values)
     {
-        return new JsonObject(MoodSettingNames.Zip(values, (n, v) => KeyValuePair.Create(n, (JsonNode?)v)));
+        return new JsonObject(_moodSettingNames.Zip(values, (n, v) => KeyValuePair.Create(n, (JsonNode?)v)));
     }
 
     private static string MoodReads(params string[] values)
     {
-        return string.Join(", ", MoodDefs.Zip(values, (d, v) => $"{d}={v}"));
+        return string.Join(", ", _moodDefs.Zip(values, (d, v) => $"{d}={v}"));
     }
 
     private async Task SetTravelingEffectAsync(int effect)
@@ -262,13 +275,13 @@ internal sealed partial class ModSettingsSuite
     private const string TraderKind = "Caravan_Outlander_BulkGoods";
 
     // Two kinds, so that the experience is of more than one row of the deal; both far from the daily limit of 4000.
-    private static readonly (string Def, int Count)[] Bought = [("Steel", 50), ("Cloth", 30)];
-    private static readonly (string Def, int Count)[] BoughtAndSold = [("Steel", -40), ("Cloth", 30)];
+    private static readonly (string Def, int Count)[] _bought = [("Steel", 50), ("Cloth", 30)];
+    private static readonly (string Def, int Count)[] _boughtAndSold = [("Steel", -40), ("Cloth", 30)];
 
     private async Task<JsonNode> TradeAtStartAsync()
     {
         await WaitSettingAsync(TradeExperience, "BuyingMultiplier", "1");
-        return await TradeAsync("a", Bought, buying: 1, selling: 1);
+        return await TradeAsync("a", _bought, buying: 1, selling: 1);
     }
 
     private async Task<JsonNode> TradeMidGameAsync()
@@ -283,7 +296,7 @@ internal sealed partial class ModSettingsSuite
         var used = await UseSettingsAsync(client, TradeExperience, [(BuyingSlider, 3)], idle: 5);
         await WaitSettingAsync(TradeExperience, "BuyingMultiplier", "3");
         await WaitSettingAsync(TradeExperience, "InspiredMultiplier", BetweenSteps, timeoutSeconds: 0);
-        return new JsonObject { ["set"] = used, ["trade"] = await TradeAsync("b", Bought, buying: 3, selling: 1) };
+        return new JsonObject { ["set"] = used, ["trade"] = await TradeAsync("b", _bought, buying: 3, selling: 1) };
     }
 
     // SET06c: the changes are in the game the client loads as it joins again.
@@ -304,7 +317,7 @@ internal sealed partial class ModSettingsSuite
         {
             ["set"] = used,
             ["join"] = join,
-            ["trade"] = await TradeAsync("c", BoughtAndSold, buying: 3, selling: 2),
+            ["trade"] = await TradeAsync("c", _boughtAndSold, buying: 3, selling: 2),
         };
     }
 
