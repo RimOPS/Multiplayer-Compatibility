@@ -98,7 +98,7 @@ public static partial class Actions
         StateGroups["map_previews"] = _ => MapPreviewState();
         StateGroups["all_maps"] = _ => AllMapsState();
         StateGroups["map_seeds"] = _ => MapSeeds().ToDictionary(s => $"tile {s.Key}", s => s.Value);
-        StopConditions["caravan near"] = request =>
+        ExactConditions["caravan near"] = request =>
         {
             var caravan = NamedWorldObject(Str(request, "caravan")) as Caravan;
             Require(caravan != null, "Say which named caravan with \"caravan\"");

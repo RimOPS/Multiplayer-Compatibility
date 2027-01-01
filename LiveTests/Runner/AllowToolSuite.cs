@@ -242,6 +242,8 @@ internal sealed class AllowToolSuite : CompatSuite
         request["job_log"] = new JsonObject { ["pawn"] = Hunter, ["since"] = Tick(changed[0]) };
         var before = await WaitPeersAsync(request, []);
         await RunUntilGoneAsync(Prey);
+        // The hunter would walk to the hare in this time, if finishing off were still on.
+        await RunTicksAsync(IdleTicks);
         var after = await WaitPeersAsync(request, []);
         var evidence = new JsonObject
         {
@@ -527,13 +529,12 @@ internal sealed class AllowToolSuite : CompatSuite
     // A killed pawn is gone too: what is left is its corpse.
     private Task RunUntilGoneAsync(string thing)
     {
-        return RunUntilStoppedAsync("gone", new JsonObject { ["thing"] = thing });
+        return RunAndStopAsync("gone", new JsonObject { ["thing"] = thing });
     }
 
-    // The speed does not change what happens; at normal speed an hour can take minutes on a slow PC.
     private Task RunTicksAsync(int count)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = count }, "Superfast");
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = count });
     }
 
     // Chooses the client's menu option, then waits until both peers have each item forbidden and marked as given.

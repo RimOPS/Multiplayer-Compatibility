@@ -25,6 +25,7 @@ public static partial class Actions
         RegisterDefensivePositions();
         RegisterQualityBuilder();
         RegisterOneSpot();
+        RegisterDeepStorage();
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();
@@ -38,6 +39,7 @@ public static partial class Actions
         RegisterTraits();
         RegisterMinimap();
         RegisterLandforms();
+        RegisterTradeLayout();
         RegisterVehicles();
         RegisterGarages();
         RegisterRoads();

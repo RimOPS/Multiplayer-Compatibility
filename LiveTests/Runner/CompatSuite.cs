@@ -372,11 +372,11 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// request that times out is given up, so the next one can start.
     /// </summary>
     protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
-        int idle = 0, bool hold = false, JsonObject? state = null, string? modClass = null)
+        int idle = 0, bool hold = false, JsonObject? state = null, string? modClass = null, string? window = null)
     {
         var request = new JsonObject
         {
-            ["mod"] = mod, ["class"] = modClass, ["idle"] = idle, ["hold"] = hold,
+            ["mod"] = mod, ["class"] = modClass, ["window"] = window, ["idle"] = idle, ["hold"] = hold,
             ["steps"] = new JsonArray(steps.Select(s => (JsonNode?)new JsonObject
             {
                 ["control"] = s.Control, ["value"] = s.Value.DeepClone(),
@@ -435,7 +435,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         await peer.RequestAsync("gizmo option", "gizmo_option", request, ct);
     }
 
-    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
+    // TODO RIMW-295: suites move to RunAndStopAsync, which waits and pauses in one request.
     /// <summary>
     /// Runs the game at normal speed until the condition holds on the host's state report, then pauses. The peers are
     /// compared once paused, with WaitPeersAsync: while the game runs the client is a few ticks behind.
@@ -475,7 +475,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// the one that saw the condition, and by then a drive or a flight can be over. With "within" the wait also fails after
     /// that many ticks.
     /// </summary>
-    protected async Task RunUntilStoppedAsync(string until, JsonObject? with = null, string speed = "Normal", int timeoutSeconds = 180)
+    private async Task RunUntilStoppedAsync(string until, JsonObject? with = null, string speed = "Normal", int timeoutSeconds = 180)
     {
         var request = with ?? [];
         request["until"] = until;
@@ -500,6 +500,47 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         await WaitPair(p => p.All(MultiplayerAcceptance.Paused));
     }
 
+    // Set while a case runs in WithOrdinaryPauseAsync.
+    private bool ordinaryPause;
+
+    /// <summary>
+    /// Runs the paused game until a condition of the test mod's holds, one of its <c>ExactConditions</c>, and both games stop
+    /// themselves at the same tick, at the end of that step: at most 14 ticks late at Ultrafast, 5 at Superfast and none at
+    /// Normal. It fails after "within" ticks, 10,000 without it. A case that needs something to be still going on names a
+    /// slower speed than Ultrafast when 14 ticks are too many. In <see cref="WithOrdinaryPauseAsync"/> it is the ordinary
+    /// pause, at Normal unless the wait names a speed.
+    /// </summary>
+    protected async Task RunAndStopAsync(string until, JsonObject? with = null, string? speed = null, int timeoutSeconds = 300)
+    {
+        if (ordinaryPause)
+        {
+            await RunUntilStoppedAsync(until, with, speed ?? "Normal", timeoutSeconds);
+            return;
+        }
+
+        // Multiplayer sends nothing from a game that is loading, such as the world after a button of a caravan or a new map,
+        // and both games have to send their part of the wait.
+        await WaitPair(p => p.All(v => !(bool)v["loading"]!));
+        await RunUntilExactAsync(until, with, speed ?? "Ultrafast", timeoutSeconds);
+    }
+
+    /// <summary>
+    /// Runs a case with the ordinary pause throughout. For the cases about joining: they pause as players do, through the
+    /// server, before somebody joins and after it.
+    /// </summary>
+    protected async Task<JsonNode> WithOrdinaryPauseAsync(Func<Task<JsonNode>> run)
+    {
+        ordinaryPause = true;
+        try
+        {
+            return await run();
+        }
+        finally
+        {
+            ordinaryPause = false;
+        }
+    }
+
     /// <summary>
     /// A step of a bill case, taken with the game paused: each peer's log from now, host first, and the host's tick.
     /// Only searches at or after the tick count, so nothing logged before the step can stand in for a search after it.
@@ -510,7 +551,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         return (tails, (int)(await host.SnapshotAsync(ct))["game_tick"]!);
     }
 
-    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
+    // TODO RIMW-295: suites move to RunAndStopAsync, which waits and pauses in one request.
     /// <summary>
     /// Runs the game until each peer logs the worker's first ingredient search since the step that found ingredients
     /// and that the game tick or a command ran, not a player's interface, then pauses; a search a paused command runs
@@ -624,7 +665,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected Task Designate(Peer peer, string type, JsonObject? fields = null, string? at = null) =>
         peer.RequestAsync("designate", "designated", new JsonObject { ["type"] = type, ["fields"] = fields ?? [], ["at"] = at }, ct);
 
-    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
+    // TODO RIMW-295: suites move to RunAndStopAsync, which waits and pauses in one request.
     /// <summary>Runs the game at normal speed until the condition holds on both peers, then pauses.</summary>
     protected async Task<JsonObject[]> RunUntil(Func<JsonObject, bool> condition, string[]? count = null, int timeoutSeconds = 120)
     {
@@ -639,7 +680,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         }
     }
 
-    // TODO RIMW-295: suites move to RunUntilStoppedAsync, which waits and pauses in one request.
+    // TODO RIMW-295: suites move to RunAndStopAsync, which waits and pauses in one request.
     /// <summary>As RunUntil, with the condition on the named things' saved XML.</summary>
     protected Task<JsonObject[]> RunUntilThings(Func<Dictionary<string, XElement>, bool> condition, int timeoutSeconds = 120) =>
         RunUntil(i => condition(Saved(i)), timeoutSeconds: timeoutSeconds);
@@ -684,6 +725,14 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         WaitInspect(condition == null ? null : i => condition(Saved(i)), timeoutSeconds: timeoutSeconds);
 
     protected static bool Spawned(JsonObject inspected, string name) => (bool?)inspected["things"]?[name]?["spawned"] == true;
+
+    /// <summary>A named thing's cell in an inspect, from its saved XML.</summary>
+    protected static (int X, int Z)? Pos(JsonNode? inspected, string name)
+    {
+        var saved = (string?)inspected?["things"]?[name]?["saved"];
+        var match = saved == null ? null : System.Text.RegularExpressions.Regex.Match(saved, @"<pos>\((-?\d+), -?\d+, (-?\d+)\)</pos>");
+        return match is { Success: true } ? (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value)) : null;
+    }
 
     protected static int Count(JsonObject inspected, string group, string key) => (int?)inspected[group]?[key] ?? 0;
 

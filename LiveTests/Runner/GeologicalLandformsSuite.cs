@@ -149,7 +149,7 @@ internal sealed class GeologicalLandformsSuite : CompatSuite
     // Every map runs, not only the ones that the players look at.
     private async Task<JsonNode> RunOnAsync(string map)
     {
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = TicksAfter }, "Superfast");
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = TicksAfter }, "Superfast");
         var contents = await CompareMapAsync(map);
         return new JsonObject { ["clocks"] = (await host.SnapshotAsync(ct))["maps"]!.DeepClone(), ["contents"] = contents };
     }
