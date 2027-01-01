@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using Multiplayer.API;
 using RimWorld;
@@ -20,6 +21,11 @@ namespace Multiplayer.Compat
 
         // Drafted hunt
         private static FastInvokeHandler partyHuntWorldSettingsGetter;
+
+        // The world's settings, which the mod's controller keeps
+        private static Type _worldSettingsType;
+        private static MethodInfo _controllerGetter;
+        private static MethodInfo _controllerWorldSettingsSetter;
 
         // Right-click designator options
         private static FastInvokeHandler activationResultMessageGetter;
@@ -71,6 +77,19 @@ namespace Multiplayer.Compat
                 MP.RegisterSyncMethod(type, "UnforbidDrops");
                 MP.RegisterSyncMethod(type, "TogglePawnPartyHunting");
                 MP.RegisterSyncWorker<object>(SyncDraftedHuntSettings, type);
+            }
+
+            #endregion
+
+            #region World settings
+
+            {
+                var controller = AccessTools.TypeByName("AllowTool.AllowToolController");
+                _worldSettingsType = AccessTools.TypeByName("AllowTool.Settings.WorldSettings");
+                _controllerGetter = AccessTools.DeclaredPropertyGetter(controller, "Instance");
+                _controllerWorldSettingsSetter = AccessTools.DeclaredPropertySetter(controller, "WorldSettings");
+                MpCompat.harmony.Patch(AccessTools.DeclaredMethod(typeof(Map), nameof(Map.FinalizeInit)),
+                    prefix: new HarmonyMethod(typeof(AllowTool), nameof(SetWorldSettings)));
             }
 
             #endregion
@@ -266,6 +285,18 @@ namespace Multiplayer.Compat
             var handler = AccessTools.PropertyGetter(controller.GetType(), "HaulUrgentlyCache").Invoke(controller, []);
             var tracker = AccessTools.DeclaredField(handler.GetType(), "noStorageTracker").GetValue(handler);
             AccessTools.DeclaredField(tracker.GetType(), "cacheHandler").SetValue(tracker, _interfaceUrgentCache);
+        }
+
+        #endregion
+
+        #region World settings
+
+        // The mod looks up the world's settings once the game is being played. A pawn can start to wait before that, as the
+        // map finishes loading, when it can no longer get where it was going; the wait reads the settings for the party hunt.
+        // A player who joins has none yet, so the wait fails for them, while the others still have the ones from before.
+        private static void SetWorldSettings()
+        {
+            _controllerWorldSettingsSetter.Invoke(_controllerGetter.Invoke(null, []), [Find.World.GetComponent(_worldSettingsType)]);
         }
 
         #endregion
