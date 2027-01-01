@@ -32,6 +32,7 @@ public static partial class Actions
             var count = Int(request, "count", 1);
             var seat = Str(request, "seat");
             var pawn = Str(request, "pawn");
+            var loadingComplete = Flag(request, "loading_complete");
             return () =>
             {
                 if (WaitingFor is not { } vehicle)
@@ -41,6 +42,7 @@ public static partial class Actions
 
                 var seats = ((IEnumerable)ReadPath(vehicle, "handlers")).Cast<object>().ToList();
                 return seats.Sum(s => SeatedIn(s).Count()) == count
+                    && (!loadingComplete || ((ICollection)ReadPath(vehicle, "cargoToLoad")).Count == 0)
                     && (seat == null || seats.Any(s => (string)ReadPath(s, "role.key") == seat && SeatedIn(s).Any(p => ThingName(p) == pawn)));
             };
         };

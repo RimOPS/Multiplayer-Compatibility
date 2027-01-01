@@ -444,10 +444,11 @@ internal sealed class VehicleFrameworkSuite : VehicleSuite
         await LayOutAsync(new JsonObject { ["asleep"] = "passenger", ["work"] = Hauling });
         await UseAsync("haul", new JsonObject { ["pawn"] = "passenger" });
         var ordered = await PeersAsync(v => ToLoad(v, "passenger") == 1 && Aboard(v) == 0);
-        await RunAndStopAsync("vehicle aboard", new JsonObject { ["count"] = 1 });
+        // The next search for hauling work clears the passenger from the loading list after boarding.
+        await RunAndStopAsync("vehicle aboard", new JsonObject { ["count"] = 1, ["loading_complete"] = true });
         var after = await PeersAsync();
         return Check(Sits(after, "passenger", "passenger") && ToLoad(after, "passenger") == 0,
-            "The colonist was not put in the passenger's seat", ("ordered", ordered), ("after", after));
+            "The passenger is missing from their seat or still on the loading list", ("ordered", ordered), ("after", after));
     }
 
     private async Task<JsonNode> PaintAsync()
