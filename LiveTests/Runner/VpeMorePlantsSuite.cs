@@ -162,7 +162,7 @@ internal sealed class VpeMorePlantsSuite : CompatSuite
 
     private Task SownAsync(int count)
     {
-        return RunUntilStoppedAsync("sown", new JsonObject { ["def"] = Rose, ["count"] = count, ["within"] = GardenTicks }, "Ultrafast");
+        return RunAndStopAsync("sown", new JsonObject { ["def"] = Rose, ["count"] = count, ["within"] = GardenTicks }, "Ultrafast");
     }
 
     // The client's new game counts the colors from the start. The host's must not be there by chance: the mod has five
@@ -227,6 +227,8 @@ internal sealed class VpeMorePlantsSuite : CompatSuite
     {
         await StartAsync();
         await host.RequestAsync("zone ground", "zone_ground", [], ct);
+        // Without a zone from the case before, the state is the same as before the request.
+        await BothHaveAsync();
         await StateAsync("zones", s => Kinds.All(k => s[k]!.AsArray().Count == 0));
     }
 
@@ -281,7 +283,7 @@ internal sealed class VpeMorePlantsSuite : CompatSuite
 
     private Task RunAsync(int ticks)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
     }
 
     // A state group of the test mod, once both peers agree on it and the condition holds.
