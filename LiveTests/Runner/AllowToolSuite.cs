@@ -257,6 +257,7 @@ internal sealed class AllowToolSuite : CompatSuite
             throw new CaseFailure("The hunter left its place to finish the hare off, though the client turned that off", evidence);
         }
 
+        RequireJobs(after[0], Hunter, evidence);
         await PressLabel(client, Hunter, "PartyHuntToggle_label");
         evidence["off"] = Arr(await WaitPeersAsync(PartyHunt(), [], r => !IsHunting(r)));
         return evidence;
@@ -449,9 +450,22 @@ internal sealed class AllowToolSuite : CompatSuite
             throw new CaseFailure($"Not every stack was hauled within an hour: {hauling.ToJsonString()}", Arr(after));
         }
 
-        return stacks.Any(s => IsMarked(after[0], s))
-            ? throw new CaseFailure("A stored stack still has its urgent hauling order", Arr(after))
-            : after;
+        if (stacks.Any(s => IsMarked(after[0], s)))
+        {
+            throw new CaseFailure("A stored stack still has its urgent hauling order", Arr(after));
+        }
+
+        RequireJobs(after[0], Hauler, Arr(after));
+        return after;
+    }
+
+    // Two empty logs are equal too, and then the case has compared no jobs.
+    private static void RequireJobs(JsonObject report, string pawn, JsonNode evidence)
+    {
+        if (report["state"]!["job_log"]!.AsArray().Count == 0)
+        {
+            throw new CaseFailure($"The job log of the {pawn} is empty in both games after they ran, so the case compared no jobs", evidence);
+        }
     }
 
     // Makes each peer's alert look for things until it lists exactly these. It keeps what it found for a second.
