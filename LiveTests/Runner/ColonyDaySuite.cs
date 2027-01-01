@@ -361,7 +361,8 @@ internal sealed class ColonyDaySuite : CompatSuite
         await away.RequestAsync("view", "view_requested", new JsonObject { ["map"] = "outpost" }, ct);
         try
         {
-            await RunUntilNotedAsync(new JsonObject { ["fell"] = 1 }, within: 5000);
+            // Named, as an earlier raider who is down can still die during this raid.
+            await RunUntilNotedAsync(new JsonObject { [$"fell: {raider} "] = 1 }, within: 5000);
             var fought = await CheckpointAsync();
             var hits = Notes(fought, "hit").Where(n => n.StartsWith(raider, StringComparison.Ordinal)).ToList();
             Expect(hits.Count > 0, $"Nobody hit {raider}, so there was no damage to show", fought);

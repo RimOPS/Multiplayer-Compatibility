@@ -212,12 +212,13 @@ public static partial class Actions
         return thing == null ? "nobody" : ThingName(thing);
     }
 
-    // Holds once the notes have each kind in "want" at least as often as it says.
+    // Holds once the notes have each kind in "want" at least as often as it says. "fell: cd raider 1 " is that raider's fall
+    // alone.
     private static Func<bool> DayLogHas(JsonElement request)
     {
         Require(request.TryGetProperty("want", out var wanted), "Say what the day log must have in \"want\"");
         var counts = wanted.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
-        return () => counts.All(c => _dayLog.Count(n => n.What == c.Key) >= c.Value);
+        return () => counts.All(c => _dayLog.Count(n => $"{n.What}: {n.Text}".StartsWith(c.Key, StringComparison.Ordinal)) >= c.Value);
     }
 
     // Every colonist, and every other pawn a scene named, on all maps. Plain fields only: a stat or a mood asked for here
