@@ -377,6 +377,12 @@ internal sealed class ColonyDaySuite : CompatSuite
 
         await host.RequestAsync("remove patients", "patients_removed", new JsonObject { ["names"] = new JsonArray(raider) }, ct);
         await BothHaveAsync();
+        // A drafted colonist goes back to the pistol on a hundredth tick, when no strike is under way.
+        await RunTicksAsync(300);
+        var rested = await CheckpointAsync();
+        var weapon = (string?)rested["day_pawns"]!["cd fighter"]!["weapon"];
+        Expect(weapon?.StartsWith("Gun_Autopistol", StringComparison.Ordinal) == true,
+            $"The fighter holds {weapon ?? "nothing"} after the raid, not the pistol", rested);
         return fought;
     }
 
