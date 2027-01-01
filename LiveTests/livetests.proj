@@ -12,7 +12,7 @@
     one.
   -->
   <PropertyGroup>
-    <LiveTestsHarnessRepository>https://github.com/RimWorld-mods-patches/rimworld-livetests.git</LiveTestsHarnessRepository>
+    <LiveTestsHarnessRepository>https://github.com/RimOPS/rimworld-livetests.git</LiveTestsHarnessRepository>
     <LiveTestsHarnessVersion>0.1.0</LiveTestsHarnessVersion>
     <LiveTestsHarnessCommit>58839f82ecd66a78c370e9c8b6b01c88536b861f</LiveTestsHarnessCommit>
 
