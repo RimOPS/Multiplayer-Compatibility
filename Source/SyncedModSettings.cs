@@ -254,7 +254,7 @@ internal sealed class SyncedModSettings
             if (!ReferenceEquals(record, mod._installed))
             {
                 mod._installed = record;
-                mod.WriteFields(record);
+                mod.InstallFields(record);
                 mod._installedChanged?.Invoke();
             }
         }
@@ -265,6 +265,15 @@ internal sealed class SyncedModSettings
     private object[] RecordOf(int colony)
     {
         return _colonies.TryGetValue(colony, out var record) ? record : _default;
+    }
+
+    // For the game, which only reads the fields. Everything else gets a copy, so that a change cannot reach a record.
+    private void InstallFields(object[] record)
+    {
+        for (var i = 0; i < _settings.Length; i++)
+        {
+            _settings[i].Install(record[i]);
+        }
     }
 
     private void WriteFields(object[] values)
@@ -607,7 +616,7 @@ internal sealed class SyncedModSettings
             // Always, as the window wrote the fields without Install knowing. Nothing else reads a window's own copy.
             if (!__state._shared)
             {
-                __state.WriteFields(__state._installed);
+                __state.InstallFields(__state._installed);
                 __state._fieldsChanged?.Invoke(__instance);
             }
         }
@@ -873,6 +882,15 @@ internal sealed class SyncedModSettings
 
         public abstract void Write(object value);
 
+        /// <summary>
+        /// Writes a colony's value for the game, which only reads it, so the field may share it with the record. It runs
+        /// on colony switches, inside the tick, so it must be cheap.
+        /// </summary>
+        public virtual void Install(object value)
+        {
+            Write(value);
+        }
+
         /// <summary>Whether the field holds this value, or one the player cannot tell from it.</summary>
         public abstract bool Holds(object value);
 
@@ -1009,7 +1027,7 @@ internal sealed class SyncedModSettings
 
     /// <summary>A setting that is a set of defs.</summary>
     /// <param name="name">Its name in saves and commands.</param>
-    /// <param name="field">The field. It gets a new set each time, as a window changes the one it has.</param>
+    /// <param name="field">The field. The window gets a new set each time, as it changes the one it has.</param>
     internal sealed class DefSetSetting<T>(string name, AccessTools.FieldRef<HashSet<T>> field) : Setting(name)
         where T : Def, new()
     {
@@ -1021,6 +1039,11 @@ internal sealed class SyncedModSettings
         public override void Write(object value)
         {
             field() = new HashSet<T>((HashSet<T>)value);
+        }
+
+        public override void Install(object value)
+        {
+            field() = (HashSet<T>)value;
         }
 
         public override bool Holds(object value)
@@ -1046,27 +1069,32 @@ internal sealed class SyncedModSettings
 
     /// <summary>A setting that is a curve.</summary>
     /// <param name="name">Its name in saves and commands.</param>
-    /// <param name="field">The field. It gets a new curve each time, as a window changes the one it has.</param>
+    /// <param name="field">The field. The window gets a new curve each time, as it changes the one it has.</param>
     internal sealed class CurveSetting(string name, AccessTools.FieldRef<SimpleCurve> field) : Setting(name)
     {
         public override object Read()
         {
-            return field().Points.ToArray();
+            return new SimpleCurve(field().Points);
         }
 
         public override void Write(object value)
         {
-            field() = new SimpleCurve((CurvePoint[])value);
+            field() = new SimpleCurve(((SimpleCurve)value).Points);
+        }
+
+        public override void Install(object value)
+        {
+            field() = (SimpleCurve)value;
         }
 
         public override bool Holds(object value)
         {
-            return SamePoints(field().Points, (CurvePoint[])value);
+            return SamePoints(field().Points, ((SimpleCurve)value).Points);
         }
 
         public override string ToText(object value)
         {
-            return string.Join(";", ((CurvePoint[])value).Select(p =>
+            return string.Join(";", ((SimpleCurve)value).Points.Select(p =>
                 p.x.ToString(CultureInfo.InvariantCulture) + "," + p.y.ToString(CultureInfo.InvariantCulture)));
         }
 
@@ -1086,7 +1114,7 @@ internal sealed class SyncedModSettings
                 points.Add(new CurvePoint(x, y));
             }
 
-            value = points.ToArray();
+            value = new SimpleCurve(points);
             return true;
         }
 

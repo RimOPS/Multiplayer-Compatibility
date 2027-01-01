@@ -110,6 +110,13 @@ namespace Multiplayer.Compat
                 {
                     list(instance()) = null;
                 }
+
+                // Runs on leaving the game too: a change left in the window's curve must not reach the next game.
+                if (!_syncedSettings.IsActive)
+                {
+                    _windowCurve.SetPoints([]);
+                    _windowCurveShown = [];
+                }
             });
         }
 

@@ -79,6 +79,9 @@ public static partial class Actions
             prefix: new HarmonyMethod(typeof(Actions), nameof(BeforeSidearmCurve)),
             postfix: new HarmonyMethod(typeof(Actions), nameof(AfterSidearmCurve)),
             transpiler: new HarmonyMethod(typeof(Actions), nameof(ReadSidearmCurveInput)));
+        GuiHarmony.Patch(AccessTools.DeclaredMethod("PeteTimesSix.SimpleSidearms.UI.SidearmsSpecificExtensions:DrawIconForWeapon",
+            [typeof(ThingDef), typeof(Rect), typeof(Vector2), typeof(bool)]),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(UseSidearmIcon)));
     }
 
     private static void BeforeSidearmSwitch(Pawn pawn, out ThingWithComps __state)
@@ -280,6 +283,16 @@ public static partial class Actions
         interaction.SetValue(System.Enum.Parse(interaction.GetValueType(), clicked));
         gizmo.ProcessInput(new Event { type = EventType.Used, button = Int(request, "button", 0) });
         Emit("sidearm_clicked", new { clicked });
+    }
+
+    // For the use settings action: the step "weapon Gun_Revolver" clicks that weapon in a list of the mod's settings window.
+    private static void UseSidearmIcon(ThingDef weaponDef, bool isBackground, ref bool __result)
+    {
+        if (!isBackground && (weaponDef != null) && TakeStep("weapon " + weaponDef.defName, out _, whole: true))
+        {
+            ControlsUsed.Add(new { control = "weapon " + weaponDef.defName });
+            __result = true;
+        }
     }
 
     private static (ThingDef Def, ThingDef Stuff) SidearmPairOf(object pair)

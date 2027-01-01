@@ -24,22 +24,27 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
     private const string Pistol = "pistol";
     private const string Rifle = "rifle";
     private const string Knife = "knife";
+    private const string SpareKnife = "spare knife";
 
     // How the mod's memory names a kind of weapon: its def and what it is made of.
     private const string RevolverKind = "Gun_Revolver";
     private const string PistolKind = "Gun_Autopistol";
-    private const string KnifeKind = "MeleeWeapon_Knife/Steel";
+    private const string KnifeDef = "MeleeWeapon_Knife";
+    private const string KnifeKind = KnifeDef + "/Steel";
     private const string ClubDef = "MeleeWeapon_Club";
 
     // The tab and the checkbox in the mod's settings window that switch to a melee weapon at close range.
     private const string TriggersTab = "button Triggers";
     private const string CloseCombatSwitch = "Melee combat autoswitch";
 
+    // The tab with the limits on which weapons, and how many, a colonist may carry as sidearms.
+    private const string LimitsTab = "button Limits";
+
     // How long to wait for the running game: a wait takes seconds, and a desync, which stops the game, is named after it.
     private const int RunSeconds = 60;
 
     private static readonly Weapon _revolverInHand = new(Revolver, "Gun_Revolver", "equipped");
-    private static readonly Weapon _knifeCarried = new(Knife, "MeleeWeapon_Knife", "carried");
+    private static readonly Weapon _knifeCarried = new(Knife, KnifeDef, "carried");
 
     public static readonly SuiteDefinition Definition = MultiplayerSuite.Define(
         "simple-sidearms",
@@ -82,7 +87,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
             new("SS08", "Client sets a colonist to fight unarmed with the gizmo, and back", UnarmedAsync),
             new("SS09", "Client has a colonist remember a weapon, forget a lost one, and drop and forget a third",
                 ForgetAsync),
-            new("SS10", "Client drops a sidearm from the Gear tab; both peers forget it", GearTabDropAsync),
+            new("SS10", "Client drops one of two knives from the Gear tab; both peers forget that one only", GearTabDropAsync),
             new("SS11", "An enemy attacks a gunman at close range; they switch to their knife on the same tick of both peers",
                 () => CloseFightAsync(shooting: 10, dropsGun: false)),
             new("SS12", "The same for a colonist without skills, who drops the gun in the switch",
@@ -97,6 +102,8 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
                 CurveAsync) { NeedsWindow = true },
             new("SS17", "Client picks a preset in the mod's settings, and rejoins; both peers have all its settings",
                 PresetAsync) { NeedsWindow = true },
+            new("SS18", "Client takes the knife out of the allowed sidearms in the mod's settings, and puts it back; both peers "
+                + "have the same weapons", SelectionAsync) { NeedsWindow = true },
         ];
     }
 
@@ -110,7 +117,7 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
 
     private async Task<JsonNode> EquipAsSidearmAsync()
     {
-        await LayOutAsync([Gunman()], [_revolverInHand, new(Knife, "MeleeWeapon_Knife", "ground", Dx: 5)]);
+        await LayOutAsync([Gunman()], [_revolverInHand, new(Knife, KnifeDef, "ground", Dx: 5)]);
         await Select(client, Fighter);
         // The game's own option to equip it, which replaces the revolver, has the same key.
         var order = await RightClick(client, Knife, "Equip", "as sidearm");
@@ -250,9 +257,14 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
 
     private async Task<JsonNode> GearTabDropAsync()
     {
-        await LayOutAsync([Gunman()], [_revolverInHand, _knifeCarried]);
+        // The mod forgets one knife for each drop. If the click forgot one on its own too, they would forget both.
+        await LayOutAsync([Gunman()], [_revolverInHand, _knifeCarried, new(SpareKnife, KnifeDef, "carried")]);
         await Invoke(client, "RimWorld.ITab_Pawn_Gear", "InterfaceDrop", [Knife], select: Fighter, newInstance: true);
-        return Arr(await PeersAsync("The fighter must drop the knife and forget it", f => RemembersOnly(f, RevolverKind), Knife));
+        await PeersAsync("The fighter must drop the knife", f => !Has(f, "carried", Knife), Knife);
+        // Whatever else the click sent has run by then.
+        await RunForAsync(60);
+        return Arr(await PeersAsync("The fighter must forget the dropped knife, and remember the one they still have",
+            f => Has(f, "carried", SpareKnife) && RemembersOnly(f, RevolverKind, KnifeKind), Knife));
     }
 
     private async Task<JsonNode> CloseFightAsync(int shooting, bool dropsGun)
@@ -367,6 +379,41 @@ internal sealed class SimpleSidearmsSuite : CompatSuite
                 : throw new CaseFailure("The rejoin changed the settings: "
                     + string.Join("; ", Acceptance.Differences(picked, after, "before", "after").Take(10)));
         }, () => PickPresetAsync("Basic"));
+    }
+
+    private async Task<JsonNode> SelectionAsync()
+    {
+        return await WithCleanup(async () =>
+        {
+            // The mod's own settings limit melee and ranged sidearms separately, and the melee limit is drawn first.
+            await PickPresetAsync("Basic");
+            await UseSettingsAsync(client, ModId, [(LimitsTab, true), ("button Specific weapons", true)]);
+            var before = await SettingsAgreeAsync("The melee limit must be a selection with the knife",
+                s => Is(s, "LimitModeSingleMelee", "Selection") && MeleeSelection(s).Contains(KnifeDef));
+            var weapons = MeleeSelection(before);
+            await ClickInSelectionAsync(KnifeDef);
+            var without = await SettingsAgreeAsync("The melee selection must lose the knife, and only it",
+                s => MeleeSelection(s).SequenceEqual(weapons.Where(w => w != KnifeDef)));
+            await ClickInSelectionAsync(KnifeDef);
+            await SettingsAgreeAsync("The melee selection must have the knife again",
+                s => MeleeSelection(s).SequenceEqual(weapons));
+            return new JsonObject
+            {
+                ["before"] = before["LimitModeSingleMelee_Selection"]!.DeepClone(),
+                ["without"] = without["LimitModeSingleMelee_Selection"]!.DeepClone(),
+            };
+        }, () => PickPresetAsync("Basic"));
+    }
+
+    private Task<JsonObject> ClickInSelectionAsync(string weapon)
+    {
+        return UseSettingsAsync(client, ModId, [(LimitsTab, true), ($"weapon {weapon}", true)]);
+    }
+
+    // The defs of the melee weapons that the limit allows, in order.
+    private static string[] MeleeSelection(JsonNode settings)
+    {
+        return ((string)settings["LimitModeSingleMelee_Selection"]!).Split(',');
     }
 
     private Task<JsonObject> PickPresetAsync(string preset)
