@@ -224,7 +224,7 @@ internal sealed class PickUpAndHaulSuite : CompatSuite
         }
 
         // The new client game has noted nothing from before it joined, so only what follows is compared.
-        var stored = await StoreAllAsync(items, since: (int)after[0]["state"]!["tick"]!);
+        var stored = await StoreAllAsync(items, since: await MapTickAsync());
         return new JsonObject { ["held"] = Arr(held), ["join"] = join, ["after"] = Arr(after), ["stored"] = stored };
     }
 

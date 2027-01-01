@@ -212,7 +212,7 @@ internal sealed class AllowToolSuite : CompatSuite
         }
 
         var marked = await WaitPeersAsync(Marks(_stacks), [], r => _stacks.All(s => IsMarked(r, s) && !IsForbidden(r, s)));
-        var after = await HaulForAnHourAsync(_stacks, Tick(marked[0]));
+        var after = await HaulForAnHourAsync(_stacks, await MapTickAsync());
         return new JsonObject { ["marked"] = Arr(marked), ["after"] = Arr(after) };
     }
 
@@ -239,7 +239,7 @@ internal sealed class AllowToolSuite : CompatSuite
 
         // With finishing off turned on, the hunter would walk to the downed hare rather than shoot it from here.
         var request = Marks([Hunter]);
-        request["job_log"] = new JsonObject { ["pawn"] = Hunter, ["since"] = Tick(changed[0]) };
+        request["job_log"] = new JsonObject { ["pawn"] = Hunter, ["since"] = await MapTickAsync() };
         var before = await WaitPeersAsync(request, []);
         await RunUntilGoneAsync(Prey);
         // The hunter would walk to the hare in this time, if finishing off were still on.
@@ -329,7 +329,7 @@ internal sealed class AllowToolSuite : CompatSuite
 
         await PressLabel(client, LateKnife, "CommandAllow");
         var allowed = await WaitPeersAsync(Marks([LateKnife]), [], r => IsMarked(r, LateKnife) && !IsForbidden(r, LateKnife));
-        var after = await HaulForAnHourAsync([LateKnife], Tick(allowed[0]));
+        var after = await HaulForAnHourAsync([LateKnife], await MapTickAsync());
         return new JsonObject { ["allowed"] = Arr(allowed), ["after"] = Arr(after) };
     }
 
@@ -420,7 +420,7 @@ internal sealed class AllowToolSuite : CompatSuite
             return await WaitPeersAsync(request, [], r => _stacks.All(s => IsMarked(r, s) && !IsForbidden(r, s))
                 && r["state"]!["colonist_jobs"]!.AsObject().Any(j => _stacks.Contains((string?)j.Value?["target"])));
         });
-        var after = await HaulForAnHourAsync(_stacks, Tick(dragged[0]));
+        var after = await HaulForAnHourAsync(_stacks, await MapTickAsync());
         return new JsonObject { ["before"] = Arr(before), ["dragged"] = Arr(dragged), ["after"] = Arr(after) };
     }
 
@@ -604,11 +604,6 @@ internal sealed class AllowToolSuite : CompatSuite
     private static JsonObject PartyHunt()
     {
         return new() { ["party_hunt"] = true };
-    }
-
-    private static int Tick(JsonObject report)
-    {
-        return (int)report["state"]!["tick"]!;
     }
 
     private static JsonNode Mark(JsonObject report, string name)
