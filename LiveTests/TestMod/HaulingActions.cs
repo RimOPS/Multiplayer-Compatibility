@@ -78,15 +78,16 @@ public static partial class Actions
     public static void HaulLayoutRequest()
     {
         var request = Request();
-        Require(NamedThing(Str(request, "hauler")) is Pawn { Spawned: true }, $"{Str(request, "hauler")} is not a spawned pawn");
-        HaulLayout(Str(request, "hauler"), request.GetProperty("items").GetRawText());
+        var hauler = NamedThing(Str(request, "hauler")) as Pawn;
+        Require(hauler is { Spawned: true }, $"{Str(request, "hauler")} is not a spawned pawn");
+        HaulLayout(hauler, request.GetProperty("items").GetRawText());
     }
 
+    // With the hauler rather than its name this is a command of the map: a job that starts in it has the map's tick.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void HaulLayout(string haulerName, string itemsJson)
+    public static void HaulLayout(Pawn hauler, string itemsJson)
     {
         RequireSynchronized("Laying out a case must be synchronized");
-        var hauler = (Pawn)NamedThing(haulerName);
         var map = hauler.Map;
         using var items = JsonDocument.Parse(itemsJson);
 

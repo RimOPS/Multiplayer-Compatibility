@@ -1210,7 +1210,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             {
                 ["on"] = stove, ["recipe"] = "CookMealSimple", ["pawn"] = cook, ["only"] = "RawPotatoes",
             }, ct);
-            var searches = await CookSearchesAsync(step, cook);
+            var searches = await NextBillSearchAsync(step, cook);
             var evidence = new JsonObject
             {
                 ["set"] = set, ["home"] = home["state"]?["home"]?.DeepClone(),
@@ -1238,37 +1238,6 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             await RestoreOnBothAsync(CommonSense, "prefer_spoiling_ingredients", preferSpoiling);
         }
-    }
-
-    // Runs the game until the cook has searched for ingredients, and returns each peer's first search since the step,
-    // host first. Different picks can desync the game before it pauses; the picks then say more than the desync.
-    private async Task<JsonObject[]> CookSearchesAsync((LogTail[] Tails, int Tick) step, string cook)
-    {
-        Exception? stopped = null;
-        try
-        {
-            await RunAndStopAsync("bill search", new JsonObject
-            {
-                ["pawn"] = cook, ["since"] = step.Tick, ["within"] = WorkTicks,
-            }, "Ultrafast");
-            // At the same tick, so the client has made the host's searches too.
-            await WaitPeersAsync([], []);
-        }
-        catch (Exception e) when (e is CaseFailure or TimeoutException)
-        {
-            stopped = e;
-        }
-
-        var found = step.Tails.Select(t => BillSearches.First(t.ReadNewLines(), cook, step.Tick)).ToArray();
-        if (found is [{ } onHost, { } onClient]
-            && (stopped == null || BillSearches.Pick(onHost) != BillSearches.Pick(onClient)))
-        {
-            return [onHost, onClient];
-        }
-
-        throw new CaseFailure($"{stopped?.Message ?? "The game stopped"}; {cook}'s first search: host "
-            + $"{found[0]?.ToJsonString() ?? "none"}, client {found[1]?.ToJsonString() ?? "none"}",
-            (stopped as CaseFailure)?.Evidence);
     }
 
     private async Task SpawnRottingAsync(string name, string near, int distance, float rot)
