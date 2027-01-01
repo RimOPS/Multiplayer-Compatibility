@@ -111,9 +111,10 @@ public static partial class Actions
     /// and "value" what it gives the window, a bool for a checkbox, a number for a slider and true for a radio button.
     /// With the value true, "tab General" opens the tab with that label, "row Lake" clicks a table's row by its whole
     /// label, "button Reset" clicks the button whose label starts so, and "dialog" answers a message box with its first
-    /// button. "idle" is how many more times the window then draws untouched, and with "hold" the mouse button counts
-    /// as held until the window closes, as in a slider's drag. "state" is a state request, answered as "at_close" right
-    /// after the window closed, before any command it sent can run. For example {"mod": "author.mymod", "steps":
+    /// button. "field Size" types a number into the field whose whole label, drawn just before it, is Size. "idle" is
+    /// how many more times the window then draws untouched, and with "hold" the mouse button counts as held until the
+    /// window closes, as in a slider's drag. "state" is a state request, answered as "at_close" right after the window
+    /// closed, before any command it sent can run. For example {"mod": "author.mymod", "steps":
     /// [{"control": "Fast mode", "value": true}], "idle": 5}.
     /// </summary>
     [DebugAction(Category, "Live: use settings", allowedGameStates = AllowedGameStates.Playing)]
@@ -201,6 +202,9 @@ public static partial class Actions
         GuiHarmony.Patch(AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonText),
             [typeof(Rect), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(TextAnchor?)]),
             postfix: new HarmonyMethod(typeof(Actions), nameof(UseButton)));
+        GuiHarmony.Patch(AccessTools.FirstMethod(typeof(Widgets), m => m.Name == nameof(Widgets.TextFieldNumeric))
+                .MakeGenericMethod(typeof(float)),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(UseNumberField)));
         controlsHooked = true;
     }
 
@@ -248,6 +252,17 @@ public static partial class Actions
         {
             ControlsUsed.Add(new { control = "button " + label });
             __result = true;
+        }
+    }
+
+    // The text goes with the number, as when a player has typed all of it.
+    private static void UseNumberField(ref float val, ref string buffer)
+    {
+        if (lastLabel != null && TakeStep("field " + lastLabel, out var value, whole: true))
+        {
+            ControlsUsed.Add(new { control = "field " + lastLabel, before = val, after = value.GetSingle() });
+            val = value.GetSingle();
+            buffer = val.ToString();
         }
     }
 

@@ -12,7 +12,7 @@ namespace LiveTests.Runner;
 /// the client's own settings files are made the host's again, so a client that restarts, as the warm join after a
 /// failed case or a part b does, joins without a mismatch.
 /// </summary>
-internal sealed class ModSettingsSuite : CompatSuite
+internal sealed partial class ModSettingsSuite : CompatSuite
 {
     private const string RealisticRooms = "lucifer.realisticrooms";
     private const string Stonecutting = "scherub.stonecuttingextended";
@@ -86,6 +86,8 @@ internal sealed class ModSettingsSuite : CompatSuite
             new(CookSpoilingFirst, "Cook Spoiling First", Workshop + "3613496333", AnyGameVersion: true),
             new(CommonSense, "Common Sense", Workshop + "1561769193"),
             new(ChemfuelXp, "Chemfuel Production Gives XP", Workshop + "3539076000", AnyGameVersion: true),
+            new(CaravanMood, "Caravan Mood Buff", Workshop + "2680751877"),
+            new(TradeExperience, "Social Experience from Trade", Workshop + "3400608063"),
             Compat,
         ],
         (h, c, t) => new ModSettingsSuite(h, c, t),
@@ -110,6 +112,10 @@ internal sealed class ModSettingsSuite : CompatSuite
             [XmlExtensions + ":XmlMod"] = Settings("XmlExtensions.XmlModBaseSettings", new XElement("dataDict",
                 new XElement("keys", new XElement("li", $"{ChemfuelXmlMod};{ChemfuelKey}")),
                 new XElement("values", new XElement("li", "1")))),
+            [CaravanMood + ":CaravanMoodBuff"] = Settings("CaravanMoodBuff.CaravanMoodBuffSettings",
+                new XElement("CaravanTraveling_MoodEffect", GloomyTrip)),
+            [TradeExperience + ":SocialEXPFromTrade"] = Settings("SocialEXPFromTrade.Settings",
+                new XElement("SocialEXPFromTrade_BuyingMultiplier", 5)),
         });
 
     // The fixtures a case's part a and part b share, built once.
@@ -125,7 +131,9 @@ internal sealed class ModSettingsSuite : CompatSuite
     protected override string Prefix => "SET";
 
     protected override string[] CompatFor =>
-        [DestroyItem, TradingSpot, CookSpoilingFirst, Stonecutting, RealisticRooms, Landforms];
+        [
+            DestroyItem, TradingSpot, CookSpoilingFirst, Stonecutting, RealisticRooms, Landforms, CaravanMood, TradeExperience,
+        ];
 
     protected override ConfigSync JoinConfigs => ConfigSync.Accept;
 
@@ -134,9 +142,12 @@ internal sealed class ModSettingsSuite : CompatSuite
     protected override IEnumerable<ModCase> ModCases()
     {
         // The ticket's cases have two parts each; they are two cases here, every part a first. SET01 and SET06 are
-        // RIMW-110's.
+        // RIMW-110's, in a file of their own.
         return
         [
+            new("SET01a", "Caravan Mood Buff's traveling effect, -60 on the client at start, is the host's 10 after config "
+                + "sync: a caravan member's mood rises alike",
+                () => AtJoinAsync(CaravanMood, TripAtStartAsync)),
             new("SET02a", "Realistic Rooms' space stages, the client's at start, are the host's after config sync: "
                 + "a 5x5 bedroom's stage agrees",
                 () => AtJoinAsync(RealisticRooms, RoomStageAtStartAsync)),
@@ -149,6 +160,9 @@ internal sealed class ModSettingsSuite : CompatSuite
             new("SET05a", "Destroy Item's instant destruction, on for the client at start, is the host's after config "
                 + "sync: the item's hit points agree",
                 () => AtJoinAsync(DestroyItem, () => DestroyAsync("a", false))),
+            new("SET06a", "Social Experience from Trade's buying multiplier, 5 on the client at start, is the host's 1 after "
+                + "config sync: the negotiator learns the same from a trade",
+                () => AtJoinAsync(TradeExperience, TradeAtStartAsync)),
             new("SET07a", "Trading Spot's visitors setting, off for the client at start, is the host's after config "
                 + "sync: the visitors' chill spot agrees",
                 () => AtJoinAsync(TradingSpot, VisitorsAsync)),
@@ -164,6 +178,20 @@ internal sealed class ModSettingsSuite : CompatSuite
             new("SET11a", "Chemfuel Production XP's learn factor, 1 on the client at start, is the host's after config "
                 + "sync",
                 () => AtJoinAsync(XmlExtensions, ChemfuelFactorAsync)),
+            new("SET01b", "Client types -60 as Caravan Mood Buff's traveling effect mid-game; on both peers a caravan "
+                + "member's mood falls",
+                () => MidGameAsync(TripMidGameAsync)) { NeedsWindow = true },
+            new("SET01c", "Client rejoins after the change to Caravan Mood Buff; a new caravan member's mood still falls on "
+                + "both peers",
+                () => MidGameAsync(TripAfterRejoinAsync)) { NeedsWindow = true },
+            new("SET01d", "Client resets Caravan Mood Buff's traveling effect and changes how long a won battle is "
+                + "remembered; both peers have both, and a caravan member's mood rises",
+                () => MidGameAsync(TripAfterResetAsync)) { NeedsWindow = true },
+            new("SET01e", "Two colonies each keep their own Caravan Mood Buff settings as the game switches between them",
+                () => MidGameAsync(TripColoniesAsync)),
+            new("SET01f", "Client joins while Caravan Mood Buff lets a won battle be remembered for no time; once it is "
+                + "for 2 days, a colonist remembers one on both peers",
+                () => MidGameAsync(MemoryOfNoDaysAsync)),
             new("SET02b", "Client raises Realistic Rooms' somewhat-spacious threshold mid-game; the 5x5 bedroom is only "
                 + "average-sized on both peers",
                 () => MidGameAsync(RoomStageMidGameAsync)) { NeedsWindow = true },
@@ -200,6 +228,15 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(DestroyOwnSettingsAsync)) { NeedsWindow = true },
             new("SET05f", "Two colonies each keep their own Destroy Item settings as the game switches between them",
                 () => MidGameAsync(DestroyColoniesAsync)),
+            new("SET06b", "Client sets Social Experience from Trade's buying multiplier to 3 mid-game; the negotiator learns "
+                + "three times the goods' value on both peers",
+                () => MidGameAsync(TradeMidGameAsync)) { NeedsWindow = true },
+            new("SET06c", "Client changes what selling teaches and rejoins; the negotiator of a deal that buys and sells "
+                + "learns by both multipliers on both peers",
+                () => MidGameAsync(TradeAfterRejoinAsync)) { NeedsWindow = true },
+            new("SET06d", "Two colonies each keep their own Social Experience from Trade settings as the game switches "
+                + "between them",
+                () => MidGameAsync(TradeColoniesAsync)),
             new("SET07b", "Client turns off Trading Spot's visitors setting mid-game; both peers leave a visitor "
                 + "lord's chill spot alone",
                 () => MidGameAsync(VisitorsLeftAloneAsync)) { NeedsWindow = true },
@@ -431,9 +468,11 @@ internal sealed class ModSettingsSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         await SetColonySettingsAsync(new JsonObject { ["filthTweakEnabled"] = "True" }, RealisticRooms);
         await WaitSettingAsync(RealisticRooms, "filthTweakEnabled", "True");
+        // SET05a's log lies next to the bed, with a colonist still destroying it: once it is gone, the room is prettier.
         await host.RequestAsync("destroy", "destroyed", new JsonObject
         {
-            ["names"] = new JsonArray("set02d looker"), ["if_present"] = true, ["defs"] = new JsonArray("Filth_Dirt"),
+            ["names"] = new JsonArray("set02d looker", "set05a log"), ["if_present"] = true,
+            ["defs"] = new JsonArray("Filth_Dirt"),
         }, ct);
         // No work, so they do not clean.
         await host.RequestAsync("colonist", "spawned", new JsonObject

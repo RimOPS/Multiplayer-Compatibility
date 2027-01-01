@@ -34,6 +34,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeDirt));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RoomColonies));
         RegisterSyncedSettings();
+        RegisterCaravanMood();
         StateGroups["rooms"] = RoomsState;
         StateGroups["room_beauty"] = RoomBeautyState;
         StateGroups["beauty_needs"] = BeautyNeedsState;
