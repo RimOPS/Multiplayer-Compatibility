@@ -91,10 +91,12 @@ internal sealed class MapPreviewSuite : CompatSuite
                 () => AttributedAsync(RerollAsync)),
             new("MPV05", "Client rerolls in the window with previews; its previews change nobody's seed, only the choice does, for both",
                 () => AttributedAsync(ChooseAsync)) { NeedsWindow = true },
+            new("MPV08", "Client confirms the window's first preview, the seed the tile had when it opened, after the host rerolled it; both get that seed",
+                () => AttributedAsync(ChooseFirstAsync)) { NeedsWindow = true },
             new("MPV06", "A map is generated on a tile that the client rerolled; both games use the new seed and generate the same map",
                 () => AttributedAsync(GenerateAsync)),
             new("MPV07", "Client leaves and joins again; it gets the seeds that were rerolled before",
-                () => AttributedAsync(JoinAsync)),
+                () => WithOrdinaryPauseAsync(() => AttributedAsync(JoinAsync))),
         ];
     }
 
@@ -241,7 +243,7 @@ internal sealed class MapPreviewSuite : CompatSuite
         var chosen = seed + 1 + Choice;
         var shown = await OpenWindowAsync();
         evidence["previewing_again"] = Arr(await WaitSeedsAsync(tile, seed + 1));
-        await client.RequestAsync("close reroll window", "reroll_window_closed", new JsonObject { ["choose"] = Choice }, ct);
+        await ConfirmAsync(Choice);
         evidence["chosen"] = Arr(await WaitSeedsAsync(tile, chosen));
         // What the client chose by is what both then see: each preview used its own seed, not the world's.
         var pictures = new JsonObject
@@ -260,6 +262,43 @@ internal sealed class MapPreviewSuite : CompatSuite
         {
             throw new CaseFailure("The window showed the same preview for different seeds", evidence);
         }
+
+        await PressAsync(client, Undo);
+        await WaitSeedsAsync(tile, null);
+        evidence["after"] = await RunOnAsync();
+        return evidence;
+    }
+
+    // The host's reroll arrives while the client's window is open, and the client then confirms the seed that the tile had
+    // before. That is a choice like any other, not a window closed without one.
+    private async Task<JsonNode> ChooseFirstAsync()
+    {
+        await ViewWorldAsync(host);
+        await ViewWorldAsync(client);
+        var (tile, seed) = await SelectAsync(client, Valley);
+        await SelectAsync(host, Valley);
+        var evidence = new JsonObject { ["before"] = Arr(await WaitSeedsAsync(tile, null)) };
+
+        // The tile's original seed, which the mod sets by a reset.
+        await OpenWindowAsync();
+        await PressAsync(host, Reroll);
+        await WaitSeedsAsync(tile, seed + 1);
+        evidence["confirmed_original"] = await ConfirmAsync(0);
+        evidence["original"] = Arr(await WaitSeedsAsync(tile, null));
+        await WaitPreviewAsync(client, tile, seed);
+        await WaitPreviewAsync(host, tile, seed);
+
+        // A seed that was rerolled before, which it sets by a commit.
+        await PressAsync(client, Reroll);
+        await WaitSeedsAsync(tile, seed + 1);
+        await WaitPreviewAsync(client, tile, seed + 1);
+        await WaitPreviewAsync(host, tile, seed + 1);
+        await OpenWindowAsync();
+        await PressAsync(host, Reroll);
+        await WaitSeedsAsync(tile, seed + 2);
+        evidence["confirmed_rerolled"] = await ConfirmAsync(0);
+        evidence["rerolled"] = Arr(await WaitSeedsAsync(tile, seed + 1));
+        await WaitPreviewAsync(client, tile, seed + 1);
 
         await PressAsync(client, Undo);
         await WaitSeedsAsync(tile, null);
@@ -352,6 +391,14 @@ internal sealed class MapPreviewSuite : CompatSuite
         return shown.Any(p => p["error"] is not null) || (own["window"] is null)
             ? throw new CaseFailure("The client's reroll window failed", own)
             : shown;
+    }
+
+    // Clicks the confirm button of a preview in the client's reroll window, which closes the window.
+    private async Task<JsonNode> ConfirmAsync(int index)
+    {
+        var confirmed = await DrawnAsync(client, "confirm reroll", "reroll_confirmed", new JsonObject { ["index"] = index });
+        await UntilOwnAsync(client, s => s["window"] is null, "did not close its reroll window");
+        return confirmed.DeepClone();
     }
 
     // Until the peer's last preview is that of the tile with the seed.

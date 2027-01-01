@@ -61,6 +61,11 @@ public static partial class Actions
 
     private static MapRun _mapRun;
 
+    // The preview in the reroll window to confirm the next time it draws, and the widget that drew last.
+    private static object _previewToConfirm;
+    private static object _drawnPreview;
+    private static string _confirmRequestId;
+
     private sealed class PreviewRun
     {
         public int Tile;
@@ -130,6 +135,14 @@ public static partial class Actions
             prefix: new HarmonyMethod(typeof(Actions), nameof(ContentsStart)));
         PreviewHarmony.Patch(AccessTools.Method(typeof(Root_Play), nameof(Root_Play.Update)),
             postfix: new HarmonyMethod(typeof(Actions), nameof(BrowseOn)));
+        // The window draws a preview, then asks whether the mouse is over it, and only then draws its buttons.
+        PreviewHarmony.Patch(AccessTools.Method("MapPreview.MapPreviewWidget:Draw"),
+            prefix: new HarmonyMethod(typeof(Actions), nameof(PreviewDraws)));
+        PreviewHarmony.Patch(AccessTools.Method(typeof(Mouse), nameof(Mouse.IsOver)),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(HoverPreviewToConfirm)));
+        PreviewHarmony.Patch(AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonImage),
+                [typeof(Rect), typeof(Texture2D), typeof(bool), typeof(string)]),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(ClickConfirm)));
     }
 
     // On the mod's thread.
@@ -415,25 +428,61 @@ public static partial class Actions
         Emit("map_toolbar_pressed", new { button = name });
     }
 
-    /// <summary>
-    /// Closes the mod's reroll window: with "choose" by the confirm button of the preview at that index, otherwise by its
-    /// close button.
-    /// </summary>
+    /// <summary>Closes the mod's reroll window without a choice, as its close button does.</summary>
     [DebugAction(Category, "Live: close reroll window", allowedGameStates = AllowedGameStates.Playing)]
     public static void CloseRerollWindow()
+    {
+        RequireInterface("Close from the interface, like a player");
+        var window = RerollWindow();
+        Require(window != null, "The reroll window is not open");
+        window.Close();
+        Emit("reroll_window_closed", new { });
+    }
+
+    /// <summary>
+    /// Clicks the confirm button of the preview at "index" in the mod's reroll window, the next time the window draws.
+    /// </summary>
+    [DebugAction(Category, "Live: confirm reroll", allowedGameStates = AllowedGameStates.Playing)]
+    public static void ConfirmReroll()
     {
         RequireInterface("Choose from the interface, like a player");
         var window = RerollWindow();
         Require(window != null, "The reroll window is not open");
-        var index = Int(Request(), "choose", -1);
-        if (index >= 0)
+        var elements = RerollElements(window);
+        var index = Int(Request(), "index", -1);
+        Require((index >= 0) && (index < elements.Count), $"The window has no preview {index}, only {elements.Count}");
+        // So that "gui status" tells whether the game draws at all.
+        HookGui();
+        guiEvents = 0;
+        _previewToConfirm = elements[index];
+        _confirmRequestId = RequestId;
+    }
+
+    private static void PreviewDraws(object __instance)
+    {
+        _drawnPreview = __instance;
+    }
+
+    private static void HoverPreviewToConfirm(ref bool __result)
+    {
+        if ((_previewToConfirm != null) && (_previewToConfirm == _drawnPreview))
         {
-            var element = RerollElements(window)[index];
-            AccessTools.Field(window.GetType(), "_actSeed").SetValue(window, AccessTools.Field(element.GetType(), "Seed").GetValue(element));
+            __result = true;
+        }
+    }
+
+    private static void ClickConfirm(Texture2D tex, ref bool __result)
+    {
+        if ((_previewToConfirm == null) || (_previewToConfirm != _drawnPreview)
+            || (tex != (Texture2D)AccessTools.Field("MapPreview.MapSeedRerollWindow:_confirmIcon").GetValue(null)))
+        {
+            return;
         }
 
-        window.Close();
-        Emit("reroll_window_closed", new { index });
+        __result = true;
+        var seed = (int)AccessTools.Field(_previewToConfirm.GetType(), "Seed").GetValue(_previewToConfirm);
+        _previewToConfirm = null;
+        Emit("reroll_confirmed", new { seed }, _confirmRequestId);
     }
 
     private static Window RerollWindow()
