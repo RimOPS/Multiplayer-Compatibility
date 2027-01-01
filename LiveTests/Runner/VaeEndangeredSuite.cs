@@ -67,7 +67,8 @@ internal sealed class VaeEndangeredSuite : CompatSuite
             new("VAEE01", "Client releases an animal; it is wild at once and leaves the map, and the same factions are thankful in both games", ReleaseAsync),
             new("VAEE02", "Client presses the button and cancels; the animal stays the colony's in both games", CancelAsync),
             new("VAEE03", "Both players confirm for the same animal at the same time; it leaves once", () => AttributedAsync(BothReleaseAsync)),
-            new("VAEE04", "Client joins again while a released animal walks away; it still leaves in both games", RejoinAsync),
+            new("VAEE04", "Client joins again while a released animal walks away; it still leaves in both games",
+                () => WithOrdinaryPauseAsync(RejoinAsync)),
             new("VAEE05", "The animal has left when the client confirms; nothing more happens in either game", () => AttributedAsync(LeftAsync)),
             new("VAEE06", "The animal has died when the client confirms; nothing happens in either game", () => AttributedAsync(DeadAsync)),
             new("VAEE07", "Only the client has the button on all animals; they release a husky in both games", AllAnimalsAsync),
@@ -88,7 +89,8 @@ internal sealed class VaeEndangeredSuite : CompatSuite
             new("VAEE17", "Client stops and allows a trained animal's decaying of corpses; it obeys in both games",
                 () => ButtonAsync("CorpseDecayer", "VEF_DisableCorpseDecaying", "VEF_EnableCorpseDecaying"), Dlc.Odyssey),
             // Last, as the client's game keeps the options of its own file.
-            new("VAEE13", "Client joins with digging switched off in their own settings; the penguin digs up the same fish in both games", OwnOptionsAsync),
+            new("VAEE13", "Client joins with digging switched off in their own settings; the penguin digs up the same fish in both games",
+                () => WithOrdinaryPauseAsync(OwnOptionsAsync)),
         ];
     }
 
@@ -262,7 +264,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
 
     private async Task<JsonNode> DigAsync()
     {
-        await RunUntilStoppedAsync("fish dug", new JsonObject { ["within"] = 10_000 }, "Ultrafast");
+        await RunAndStopAsync("fish dug", new JsonObject { ["within"] = 10_000 }, "Ultrafast");
         return await StateAsync("animals", a => a["fish"]!.AsArray().Count > 0);
     }
 
@@ -357,7 +359,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
 
         await PressLabel(client, Animal, allow);
         var on = await StateAsync("behaviour", b => (bool)b["on"]!);
-        await RunUntilStoppedAsync("animal acted", new JsonObject { ["within"] = 10_000 }, "Ultrafast");
+        await RunAndStopAsync("animal acted", new JsonObject { ["within"] = 10_000 }, "Ultrafast");
         var acted = await StateAsync("behaviour", b => (bool)b["acted"]!);
         // A client that joins has the animal without the behaviour that the layout gave it, so it must not stay.
         await LayOutAsync(null);
@@ -390,6 +392,8 @@ internal sealed class VaeEndangeredSuite : CompatSuite
 
         await WaitPair(p => p.All(v => (string?)v["view"] == "map"));
         await host.RequestAsync("animal layout", "animal_layout", new JsonObject { ["kind"] = kind, ["food"] = food, ["behaviour"] = behaviour }, ct);
+        // The animal of the case before can look the same.
+        await BothHaveAsync();
         return await StateAsync("release", r => (string?)r["animal"]?["kind"] == kind && (kind == null || (bool)r["animal"]!["tame"]!));
     }
 
@@ -411,7 +415,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
 
     private async Task<JsonNode> GoneAsync(JsonNode before)
     {
-        await RunUntilStoppedAsync("gone", new JsonObject { ["thing"] = Animal, ["within"] = WalkTicks }, "Ultrafast");
+        await RunAndStopAsync("gone", new JsonObject { ["thing"] = Animal, ["within"] = WalkTicks }, "Ultrafast");
         var after = await StateAsync("release", r => r["animal"] == null);
         var changes = Changes(before, after);
         if (after["corpse"] != null || changes.All(c => c.Change == 0) || changes.Any(c => c.Change != (Thankful.Contains(c.Def) ? Thanks : 0)))
@@ -430,7 +434,7 @@ internal sealed class VaeEndangeredSuite : CompatSuite
 
     private Task RunAsync(int ticks)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
     }
 
     // A state group of the test mod, once both peers agree on it and the condition holds.

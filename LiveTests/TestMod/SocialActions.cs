@@ -58,12 +58,12 @@ public static partial class Actions
         StateGroups["inspirations"] = _ => InspirationsState();
         StateGroups["traits_developed"] = _ => traitsDeveloped;
         StateGroups["newcomers"] = _ => newcomers;
-        StopConditions["both build"] = _ =>
+        ExactConditions["both build"] = _ =>
         {
             var builders = new[] { (Pawn)NamedThing(Teacher), (Pawn)NamedThing(Pupil) };
             return () => builders.All(b => b.CurJobDef == JobDefOf.FinishFrame && !b.pather.Moving);
         };
-        StopConditions["vented"] = _ =>
+        ExactConditions["vented"] = _ =>
         {
             var (venter, friend) = ((Pawn)NamedThing(Teacher), (Pawn)NamedThing(Pupil));
             return () => HasMemory(friend, "VSIE_VentedOnMe") && venter.CurJobDef?.defName != "VSIE_VentToFriend";

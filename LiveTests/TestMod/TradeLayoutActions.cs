@@ -31,20 +31,21 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(TradeLayout));
         StateGroups["goods"] = request => GoodsState(GoodsDefs(request));
         StateGroups["social_xp"] = request => Names(request).ToDictionary(n => n, SocialXp);
-        StopConditions["goods there"] = request =>
+        // On the ground, as a visitor puts a gift.
+        ExactConditions["goods there"] = request =>
         {
             var defs = GoodsDefs(request);
-            return () => GoodsOn(MapByName(null), defs).Count > 0;
+            return () => GoodsOnGround(defs, _ => true);
         };
-        StopConditions["goods landed"] = request =>
+        ExactConditions["goods landed"] = request =>
         {
             var defs = GoodsDefs(request);
-            return () => GoodsOn(MapByName(null), defs) is { Count: > 0 } goods && goods.All(t => t.Spawned);
+            return () => GoodsOnGround(defs, _ => true) && GoodsOn(MapByName(null), defs).All(t => t.Spawned);
         };
-        StopConditions["goods stored"] = request =>
+        ExactConditions["goods stored"] = request =>
         {
             var defs = GoodsDefs(request);
-            return () => GoodsOn(MapByName(null), defs) is { Count: > 0 } goods && goods.All(IsInTradeZone);
+            return () => GoodsOnGround(defs, IsInTradeZone) && GoodsOn(MapByName(null), defs).All(IsInTradeZone);
         };
     }
 
@@ -141,6 +142,29 @@ public static partial class Actions
         ThingOwnerUtility.GetAllThingsRecursively(map, ThingRequest.ForGroup(ThingRequestGroup.HaulableEver), things,
             passCheck: holder => holder is not (PassingShip or Pawn_InventoryTracker or Pawn_ApparelTracker or Pawn_EquipmentTracker));
         return things.Where(t => (defs == null) || defs.Contains(t.def)).OrderBy(t => t.thingIDNumber).ToList();
+    }
+
+    // Whether goods lie on the ground, and all that do pass the check. Both games ask this after every tick, so it reads the
+    // map's own list. GoodsOn also looks into every pawn and drop pod, and comes only once this holds.
+    private static bool GoodsOnGround(HashSet<ThingDef> defs, Predicate<Thing> check)
+    {
+        var found = false;
+        foreach (var thing in MapByName(null).listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver))
+        {
+            if ((defs != null) && !defs.Contains(thing.def))
+            {
+                continue;
+            }
+
+            if (!check(thing))
+            {
+                return false;
+            }
+
+            found = true;
+        }
+
+        return found;
     }
 
     private static bool IsInTradeZone(Thing thing)

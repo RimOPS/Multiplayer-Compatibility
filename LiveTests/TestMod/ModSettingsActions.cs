@@ -52,7 +52,7 @@ public static partial class Actions
     private static void RegisterModSettingsWaits()
     {
         // The named "pawn" has more experience in one of "skills" than when asked.
-        StopConditions["learned"] = request =>
+        ExactConditions["learned"] = request =>
         {
             var pawn = NamedPawn(Str(request, "pawn"));
             var before = Names(request.GetProperty("skills"))
@@ -61,7 +61,7 @@ public static partial class Actions
             return () => before.Any(b => TotalExperience(b.Skill) > b.Experience);
         };
         // The named "thing" has fewer hit points than when asked, or is gone.
-        StopConditions["damaged"] = request =>
+        ExactConditions["damaged"] = request =>
         {
             var thing = NamedThing(Str(request, "thing"));
             Require(thing is { Spawned: true }, $"{Str(request, "thing")} is not spawned");
@@ -69,18 +69,12 @@ public static partial class Actions
             return () => !thing.Spawned || thing.HitPoints < before;
         };
         // The visit of the named "visitor" has its chill spot on the cell of the named thing "at".
-        StopConditions["chill spot"] = request =>
+        ExactConditions["chill spot"] = request =>
         {
             var visitor = NamedPawn(Str(request, "visitor"));
             var cell = NamedThing(Str(request, "at")).Position;
             return () => visitor.GetLord()?.LordJob is { } visit
                 && Traverse.Create(visit).Field("chillSpot").GetValue() is IntVec3 spot && spot == cell;
-        };
-        StopConditions["powered"] = request =>
-        {
-            var power = NamedThing(Str(request, "thing")).TryGetComp<CompPowerTrader>();
-            Require(power != null, $"{Str(request, "thing")} uses no power");
-            return () => power.PowerOn;
         };
     }
 
