@@ -83,8 +83,11 @@ internal sealed class AlphaAnimalsSuite(Peer hostPeer, Peer clientPeer, Cancella
         await SaveReloadKeeps();
         await OptionsStateAsync(false);
         var reloaded = await AnimalStateAsync();
-        if (!JsonNode.DeepEquals(animal, reloaded))
-            throw new CaseFailure($"Reload changed the Aerofleet. Before {animal}, after {reloaded}");
+        // Multiplayer can advance the map during reload. Position can change and production can advance,
+        // but the same adult is days away from fission or harvest and cannot lose any progress.
+        if ((long)reloaded["age"]! < (long)animal["age"]! || (int)reloaded["fission"]! < (int)animal["fission"]! ||
+            (double)reloaded["gel"]! < (double)animal["gel"]!)
+            throw new CaseFailure($"Reload lost Aerofleet progress. Before {animal}, after {reloaded}");
         await ChangeAsync(host, true);
         return new JsonObject { ["off"] = off, ["reloaded"] = reloaded, ["on"] = await OptionsStateAsync(true) };
     }
