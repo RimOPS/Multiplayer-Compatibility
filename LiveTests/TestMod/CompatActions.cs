@@ -25,6 +25,7 @@ public static partial class Actions
         RegisterDefensivePositions();
         RegisterQualityBuilder();
         RegisterOneSpot();
+        RegisterDeepStorage();
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();

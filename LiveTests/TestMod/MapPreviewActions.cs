@@ -79,7 +79,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakePreviewSite));
         StateGroups["map_previews"] = _ => MapPreviewState();
         StateGroups["all_maps"] = _ => AllMapsState();
-        StopConditions["caravan near"] = request =>
+        ExactConditions["caravan near"] = request =>
         {
             var caravan = NamedWorldObject(Str(request, "caravan")) as Caravan;
             Require(caravan != null, "Say which named caravan with \"caravan\"");
