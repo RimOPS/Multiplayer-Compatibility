@@ -351,7 +351,8 @@ internal sealed class ColonyDaySuite : CompatSuite
         return evidence;
     }
 
-    // A raider with a club runs at the fighter until it is down, while one peer looks at the other map.
+    // A raider with a club runs at the fighter until it is down, while one peer looks at the other map. It is then removed: it
+    // could still get up, or die, during the next raid.
     private async Task<JsonNode> RaidAsync(string raider, Peer away)
     {
         await DraftAsync("cd fighter", true);
@@ -359,21 +360,24 @@ internal sealed class ColonyDaySuite : CompatSuite
         await host.RequestAsync("day raider", "day_raider", new JsonObject { ["name"] = raider, ["against"] = "cd fighter" }, ct);
         await BothHaveAsync();
         await away.RequestAsync("view", "view_requested", new JsonObject { ["map"] = "outpost" }, ct);
+        JsonObject fought;
         try
         {
-            // Named, as an earlier raider who is down can still die during this raid.
             await RunUntilNotedAsync(new JsonObject { [$"fell: {raider} "] = 1 }, within: 5000);
-            var fought = await CheckpointAsync();
+            fought = await CheckpointAsync();
             var hits = Notes(fought, "hit").Where(n => n.StartsWith(raider, StringComparison.Ordinal)).ToList();
             Expect(hits.Count > 0, $"Nobody hit {raider}, so there was no damage to show", fought);
             Expect(Notes(fought, "armed").Any(n => n == "cd fighter with MeleeWeapon_Knife"),
                 "The fighter never drew the knife, so Simple Sidearms did not act", fought);
-            return fought;
         }
         finally
         {
             await away.RequestAsync("view", "view_requested", new JsonObject(), ct);
         }
+
+        await host.RequestAsync("remove patients", "patients_removed", new JsonObject { ["names"] = new JsonArray(raider) }, ct);
+        await BothHaveAsync();
+        return fought;
     }
 
     private async Task<JsonNode> WholeDayAsync()
