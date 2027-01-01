@@ -36,9 +36,9 @@ public static partial class Actions
     private const int SpoilingTicks = 50000;
 
     // What happened on this peer since the last scene was laid out, or DayForget, in order.
-    private static readonly List<DayNote> DayLog = [];
+    private static readonly List<DayNote> _dayLog = [];
 
-    private static readonly Dictionary<string, Action<Map, IntVec3>> DayScenes = new()
+    private static readonly Dictionary<string, Action<Map, IntVec3>> _dayScenes = new()
     {
         ["triage"] = TriageScene,
         ["food"] = FoodScene,
@@ -54,7 +54,7 @@ public static partial class Actions
     };
 
     // The last mark a player's game sent; see DayMark.
-    private static int dayMark;
+    private static int _dayMark;
 
     private sealed record DayNote(int Tick, string What, string Text);
 
@@ -68,12 +68,12 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(DayBurn));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(DayDouse));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(DayRaider));
-        StateGroups["day_log"] = _ => DayLog.Select(n => $"{n.Tick} {n.What}: {n.Text}").ToArray();
-        StateGroups["day_mark"] = _ => dayMark;
+        StateGroups["day_log"] = _ => _dayLog.Select(n => $"{n.Tick} {n.What}: {n.Text}").ToArray();
+        StateGroups["day_mark"] = _ => _dayMark;
         StateGroups["day_pawns"] = _ => DayPawnsState();
         StateGroups["day_bills"] = DayBillsState;
         StateGroups["day_filth"] = _ => DayFilthState();
-        StopConditions["day log"] = DayLogHas;
+        ExactConditions["day log"] = DayLogHas;
         // Only in a game with the whole list: the other suites' games stay without these patches.
         if (AccessTools.TypeByName("AutoBillRestore.ABR_BillManager") == null)
         {
@@ -107,7 +107,7 @@ public static partial class Actions
         // A click on a synced button also gets here on the clicking peer, where Multiplayer only sends the command.
         if ((Current.ProgramState == ProgramState.Playing) && !Multiplayer.Client.Multiplayer.InInterface)
         {
-            DayLog.Add(new DayNote(Find.TickManager.TicksGame, what, text));
+            _dayLog.Add(new DayNote(Find.TickManager.TicksGame, what, text));
         }
     }
 
@@ -208,7 +208,7 @@ public static partial class Actions
     {
         Require(request.TryGetProperty("want", out var wanted), "Say what the day log must have in \"want\"");
         var counts = wanted.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
-        return () => counts.All(c => DayLog.Count(n => n.What == c.Key) >= c.Value);
+        return () => counts.All(c => _dayLog.Count(n => n.What == c.Key) >= c.Value);
     }
 
     // Every colonist, and every other pawn a scene named, on all maps. Plain fields only: a stat or a mood asked for here
@@ -276,7 +276,7 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Lays out the colony day's scene "scene", one of <see cref="DayScenes"/>, on every peer. Everything an earlier scene
+    /// Lays out the colony day's scene "scene", one of <see cref="_dayScenes"/>, on every peer. Everything an earlier scene
     /// named is removed, and the ground around the map's centre is cleared. The colonists the game started with are
     /// drafted and parked at a corner of it, rested and fed, and it will not rain for half a day. For example {"scene": "food"}.
     /// </summary>
@@ -284,7 +284,7 @@ public static partial class Actions
     public static void DaySceneRequest()
     {
         var scene = Str(Request(), "scene");
-        Require((scene != null) && DayScenes.ContainsKey(scene), $"No scene {scene}; there are {string.Join(", ", DayScenes.Keys)}");
+        Require((scene != null) && _dayScenes.ContainsKey(scene), $"No scene {scene}; there are {string.Join(", ", _dayScenes.Keys)}");
         DayScene(scene);
     }
 
@@ -294,8 +294,8 @@ public static partial class Actions
         RequireSynchronized("Laying out a scene must be synchronized");
         var map = Find.Maps[0];
         ClearDayGround(map);
-        DayScenes[scene](map, map.Center);
-        DayLog.Clear();
+        _dayScenes[scene](map, map.Center);
+        _dayLog.Clear();
         Emit("day_scene", new
         {
             scene, tick = Find.TickManager.TicksGame,
@@ -318,7 +318,7 @@ public static partial class Actions
     public static void DayForget()
     {
         RequireSynchronized("Both peers must forget at the same tick");
-        DayLog.Clear();
+        _dayLog.Clear();
         Emit("day_forgot", new { tick = Find.TickManager.TicksGame });
     }
 
@@ -337,7 +337,7 @@ public static partial class Actions
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void DayMark(int mark)
     {
-        dayMark = mark;
+        _dayMark = mark;
     }
 
     private static void ClearDayGround(Map map)
@@ -642,7 +642,7 @@ public static partial class Actions
         }
 
         DayStockpile(map, 12, -6, 4, 6);
-        string[] goods = ["Steel", "WoodLog", "Cloth", "MeleeWeapon_Knife", "Steel", "MeleeWeapon_Club"];
+        var goods = new[] { "Steel", "WoodLog", "Cloth", "MeleeWeapon_Knife", "Steel", "MeleeWeapon_Club" };
         for (var i = 0; i < goods.Length; i++)
         {
             Put(map, $"goods {i}", goods[i], -12 + (2 * i), -8, Math.Min(25, DefDatabase<ThingDef>.GetNamed(goods[i]).stackLimit));

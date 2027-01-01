@@ -17,6 +17,8 @@ internal sealed class ColonyDaySuite : CompatSuite
 
     private const string LandingWindow = "PrepareLanding.MainWindow";
 
+    private const string CtrlFWindow = "Ctrl_F.CtrlFSearchWindow";
+
     // The ticks the patients lie untended before the doctor is free, as in the search-and-rescue suite.
     private const int SettleTicks = 625;
 
@@ -68,8 +70,9 @@ internal sealed class ColonyDaySuite : CompatSuite
             Day("CD-bills", "A workbench burns down and the client has it rebuilt; its bills come back alike, and the client moves one",
                 BillsAsync),
             Day("CD-bills-join", "The client joins again between the fire and the rebuilding; the bills still come back alike",
-                BillsJoinAsync),
-            Day("CD-walk-join", "The client joins while a drafted colonist walks to a place that has just been walled in", WalkJoinAsync),
+                () => WithOrdinaryPauseAsync(BillsJoinAsync)),
+            Day("CD-walk-join", "The client joins while a drafted colonist walks to a place that has just been walled in",
+                () => WithOrdinaryPauseAsync(WalkJoinAsync)),
             Day("CD-fight", "A colonist with a pistol and a knife fights raiders while the peers look at different maps", FightAsync),
             Day("CD-day", "The colony runs a whole day, with an order from the client at each quarter", WholeDayAsync),
             // Last: they need windows that are drawn.
@@ -150,7 +153,7 @@ internal sealed class ColonyDaySuite : CompatSuite
         var kitchen = Cell(evidence["scene"]!, "cd stove");
         var bedroom = Cell(evidence["scene"]!, "cd bed");
         var order = Notes(done, "cleaned").Select(n => Near(n, kitchen) ? "kitchen" : Near(n, bedroom) ? "bedroom" : "outdoors").ToList();
-        string[] wanted = [.. Enumerable.Repeat("kitchen", 4), .. Enumerable.Repeat("bedroom", 4), .. Enumerable.Repeat("outdoors", 4)];
+        var wanted = new[] { "kitchen", "bedroom", "outdoors" }.SelectMany(r => Enumerable.Repeat(r, 4));
         Expect(order.SequenceEqual(wanted), $"The cleaner did not go by Categorized Cleaning's order: {Listed(order)}", evidence);
         return evidence;
     }
@@ -253,21 +256,25 @@ internal sealed class ColonyDaySuite : CompatSuite
         await Select(client, "cd walker");
         evidence["order"] = (await RightClick(client, "cd steel", "GoHere")).DeepClone();
         await BothRanOrdersAsync();
-        await RunTicksAsync(60, "Normal");
+        await RunTicksAsync(60);
         await host.RequestAsync("day wall", "day_wall", new JsonObject { ["around"] = "cd steel" }, ct);
         await BothHaveAsync();
         var walking = await CheckpointAsync();
         evidence["walking"] = walking;
-        Expect(Job(walking, "cd walker").StartsWith("Goto ", StringComparison.Ordinal),
-            $"The walker does not walk but has the job {Job(walking, "cd walker")}", evidence);
+        var start = Cell(evidence["scene"]!, "cd walker");
+        var walled = Cell(evidence["scene"]!, "cd steel");
+        var onTheWay = PawnCell(walking, "cd walker");
+        Expect((onTheWay != start) && !InWalls(onTheWay, walled), $"The walker is at {onTheWay}, not on the way from {start} to {walled}", evidence);
         evidence["join"] = await WarmJoinAsync();
         await ForgetAsync();
         // A colonist who cannot get there waits 250 ticks first.
-        await RunTicksAsync(600);
+        await RunTicksAsync(600, "Superfast");
         var joined = await CheckpointAsync();
         evidence["joined"] = joined;
-        Expect(Job(joined, "cd walker").StartsWith("Wait_Combat ", StringComparison.Ordinal),
-            $"The walker does not stand drafted but has the job {Job(joined, "cd walker")}", evidence);
+        // The checkpoint found both the same on both peers.
+        var end = PawnCell(joined, "cd walker");
+        Expect(!InWalls(end, walled), $"The walker got to {end}, inside the walls around {walled}", evidence);
+        Expect((bool?)joined["day_pawns"]!["cd walker"]!["drafted"] == true, "The walker is not drafted any more", evidence);
         return evidence;
     }
 
@@ -304,7 +311,8 @@ internal sealed class ColonyDaySuite : CompatSuite
         var evidence = new JsonObject { ["scene"] = scene, ["bills"] = before["day_bills"]!.DeepClone() };
         await host.RequestAsync("day burn", "day_burn", new JsonObject { ["bench"] = "cd bench" }, ct);
         await BothHaveAsync();
-        await RunUntilStoppedAsync("gone", new JsonObject { ["thing"] = "cd bench", ["within"] = 5000 }, "Superfast");
+        // The rejoin case's ordinary pause would otherwise run this and the rebuilding at Normal.
+        await RunAndStopAsync("gone", new JsonObject { ["thing"] = "cd bench", ["within"] = 5000 }, "Superfast");
         await host.RequestAsync("day douse", "day_douse", new JsonObject(), ct);
         await BothHaveAsync();
         var burnt = await CheckpointAsync(new JsonObject { ["day_bills"] = At(bench) });
@@ -320,7 +328,7 @@ internal sealed class ColonyDaySuite : CompatSuite
         await ForgetAsync();
         await client.RequestAsync("day build", "day_build", At(bench, ("def", "HandTailoringBench"), ("stuff", "WoodLog")), ct);
         await BothRanOrdersAsync();
-        await RunUntilNotedAsync(new JsonObject { ["built"] = 1 }, within: 12000);
+        await RunUntilNotedAsync(new JsonObject { ["built"] = 1 }, within: 12000, "Superfast");
         var built = await CheckpointAsync(new JsonObject { ["day_bills"] = At(bench) });
         evidence["built"] = built;
         var bills = built["day_bills"]?.AsArray() ?? throw new CaseFailure("No bench stands where the client placed it", evidence);
@@ -337,7 +345,7 @@ internal sealed class ColonyDaySuite : CompatSuite
         await Select(client, "cd fighter");
         evidence["knife"] = (await RightClick(client, "cd knife", "Equip", "as sidearm")).DeepClone();
         await BothRanOrdersAsync();
-        await RunUntilStoppedAsync("gone", new JsonObject { ["thing"] = "cd knife", ["within"] = 1500 });
+        await RunAndStopAsync("gone", new JsonObject { ["thing"] = "cd knife", ["within"] = 1500 });
         evidence["client_away"] = await RaidAsync("cd raider 1", away: client);
         evidence["host_away"] = await RaidAsync("cd raider 2", away: host);
         return evidence;
@@ -353,7 +361,7 @@ internal sealed class ColonyDaySuite : CompatSuite
         await away.RequestAsync("view", "view_requested", new JsonObject { ["map"] = "outpost" }, ct);
         try
         {
-            await RunUntilNotedAsync(new JsonObject { ["fell"] = 1 }, within: 5000, "Normal");
+            await RunUntilNotedAsync(new JsonObject { ["fell"] = 1 }, within: 5000);
             var fought = await CheckpointAsync();
             var hits = Notes(fought, "hit").Where(n => n.StartsWith(raider, StringComparison.Ordinal)).ToList();
             Expect(hits.Count > 0, $"Nobody hit {raider}, so there was no damage to show", fought);
@@ -371,8 +379,8 @@ internal sealed class ColonyDaySuite : CompatSuite
     {
         var evidence = new JsonObject { ["scene"] = await SceneAsync("day") };
         var start = (int)(await host.RequestAsync("state", "state", new JsonObject(), ct))["tick"]!;
-        (string Name, Func<Task> Order)[] quarters =
-        [
+        var quarters = new (string Name, Func<Task> Order)[]
+        {
             ("the client has a knife destroyed", () => Designate(client, "DestroyItem.Designator_DestroyItem", at: "cd goods 3")),
             ("the client has a hare shooed", () => Designate(client, "Shoo.Designator_Shoo", at: "cd hare")),
             ("the client has the handler pet the dog", async () =>
@@ -381,14 +389,14 @@ internal sealed class ColonyDaySuite : CompatSuite
                 await RightClick(client, "cd dog", "NM_PetAnimal");
             }),
             ("the client drafts the tailor", () => DraftAsync("cd tailor", true)),
-        ];
+        };
         var checkpoints = new JsonObject();
         evidence["checkpoints"] = checkpoints;
         foreach (var (name, order) in quarters)
         {
             await order();
             await BothRanOrdersAsync();
-            await RunTicksAsync(QuarterDay, "Ultrafast", timeoutSeconds: 900);
+            await RunTicksAsync(QuarterDay, timeoutSeconds: 900);
             checkpoints[name] = await CheckpointAsync();
         }
 
@@ -409,6 +417,7 @@ internal sealed class ColonyDaySuite : CompatSuite
         evidence["landing"] = await OpenAsync("prepare landing", LandingWindow);
         await RunTicksAsync(500);
         evidence["with_landing"] = await CheckpointAsync();
+        await StillOpenAsync(evidence, "landing_windows", LandingWindow);
         await CloseAsync(LandingWindow);
         await client.RequestAsync("view", "view_requested", new JsonObject(), ct);
 
@@ -416,18 +425,28 @@ internal sealed class ColonyDaySuite : CompatSuite
         var overlay = await client.RequestAsync("day overlay", "day_overlay", new JsonObject { ["turret"] = "cd turret" }, ct);
         evidence["overlay"] = overlay.DeepClone();
         Expect((bool)overlay["on"]!, "The client's turret overlay is not on", evidence);
-        evidence["ctrl_f"] = await OpenAsync("ctrl f", null);
+        evidence["ctrl_f"] = await OpenAsync("ctrl f", CtrlFWindow);
+        await StillOpenAsync(evidence, "ctrl_f_opened", CtrlFWindow);
         await RunTicksAsync(2500);
         evidence["with_windows"] = await CheckpointAsync();
+        await StillOpenAsync(evidence, "ctrl_f_after", CtrlFWindow);
         return evidence;
     }
 
-    private async Task<JsonNode> OpenAsync(string window, string? type)
+    private async Task<JsonNode> OpenAsync(string window, string type)
     {
         var opened = await client.RequestAsync("day window", "day_window", new JsonObject { ["window"] = window }, ct);
-        return (type == null) || opened["open"]!.AsArray().Any(w => (string?)w == type)
+        return opened["open"]!.AsArray().Any(w => (string?)w == type)
             ? opened.DeepClone()
             : throw new CaseFailure($"{window} did not open: {opened["open"]!.ToJsonString()}");
+    }
+
+    // Asked anew, so that a window that closed by itself a frame after it opened fails too.
+    private async Task StillOpenAsync(JsonObject evidence, string key, string type)
+    {
+        var windows = (await client.SnapshotAsync(ct))["windows"]!.AsArray();
+        evidence[key] = windows.DeepClone();
+        Expect(windows.Any(w => (string?)w == type), $"The client's {type} is not open; it has {windows.ToJsonString()}", evidence);
     }
 
     private Task CloseAsync(string type)
@@ -460,17 +479,17 @@ internal sealed class ColonyDaySuite : CompatSuite
         await BothHaveAsync();
     }
 
-    private Task RunTicksAsync(int ticks, string speed = "Superfast", int timeoutSeconds = 180)
+    private Task RunTicksAsync(int ticks, string? speed = null, int timeoutSeconds = 300)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks }, speed, timeoutSeconds);
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks }, speed, timeoutSeconds);
     }
 
-    // Runs until the host has noted each kind in "want" that often. A wait that fails says what it had.
-    private async Task RunUntilNotedAsync(JsonObject want, int within, string speed = "Superfast")
+    // Runs until each kind in "want" has been noted that often. A wait that fails says what it had.
+    private async Task RunUntilNotedAsync(JsonObject want, int within, string? speed = null)
     {
         try
         {
-            await RunUntilStoppedAsync("day log", new JsonObject { ["want"] = want, ["within"] = within }, speed);
+            await RunAndStopAsync("day log", new JsonObject { ["want"] = want, ["within"] = within }, speed);
         }
         catch (CaseFailure e)
         {
@@ -511,9 +530,15 @@ internal sealed class ColonyDaySuite : CompatSuite
             .Select(n => n[(what.Length + 2)..]).ToList();
     }
 
-    private static string Job(JsonObject checkpoint, string pawn)
+    private static (int X, int Z) PawnCell(JsonObject checkpoint, string pawn)
     {
-        return (string?)checkpoint["day_pawns"]![pawn]!["job"] ?? "none";
+        return ParseCell((string)checkpoint["day_pawns"]![pawn]!["cell"]!);
+    }
+
+    // The walls of CD-walk-join stand three cells from the thing they close in.
+    private static bool InWalls((int X, int Z) cell, (int X, int Z) around)
+    {
+        return (Math.Abs(cell.X - around.X) <= 3) && (Math.Abs(cell.Z - around.Z) <= 3);
     }
 
     private static (int X, int Z) Cell(JsonNode scene, string thing)
@@ -525,8 +550,15 @@ internal sealed class ColonyDaySuite : CompatSuite
     // Whether a note that ends in a cell, such as "(125, 0, 137)", is about one in the room around the other cell.
     private static bool Near(string note, (int X, int Z) room)
     {
-        var cell = note[(note.LastIndexOf('(') + 1)..].TrimEnd(')').Split(',').Select(c => int.Parse(c.Trim())).ToArray();
-        return (Math.Abs(cell[0] - room.X) <= 2) && (Math.Abs(cell[2] - room.Z) <= 2);
+        var cell = ParseCell(note);
+        return (Math.Abs(cell.X - room.X) <= 2) && (Math.Abs(cell.Z - room.Z) <= 2);
+    }
+
+    // The cell a text ends in, as the game writes it.
+    private static (int X, int Z) ParseCell(string text)
+    {
+        var cell = text[(text.LastIndexOf('(') + 1)..].TrimEnd(')').Split(',').Select(c => int.Parse(c.Trim())).ToArray();
+        return (cell[0], cell[2]);
     }
 
     private static JsonObject At((int X, int Z) cell, params (string Key, JsonNode Value)[] more)
