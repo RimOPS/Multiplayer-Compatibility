@@ -62,7 +62,7 @@ internal sealed class WorkPriorityOptimiserSuite : CompatSuite
             new("WPO04", "Both players optimise at the same moment with different settings; both peers end with one player's "
                 + "priorities, not a mix", BothAtOnceAsync) { NeedsWindow = true },
             new("WPO05", "Client optimises while the game runs, plays on for an hour and rejoins; the priorities stay equal",
-                WhileRunningAsync) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(WhileRunningAsync)) { NeedsWindow = true },
             new("WPO06", "Client optimises twice with manual priorities off, with other settings the second time; both peers have the "
                 + "second priorities", ManualOffAsync) { NeedsWindow = true },
             // Last: the second map stays.
@@ -176,8 +176,7 @@ internal sealed class WorkPriorityOptimiserSuite : CompatSuite
         var expected = Expected(before, press);
         await WaitTablesAsync(expected, evidence);
         await RequireFewCommandsAsync(client, evidence);
-        var start = (int)(await host.SnapshotAsync(ct))["game_tick"]!;
-        await RunPairUntil(p => p.All(v => (int)v["game_tick"]! >= start + HourTicks), speed: "Superfast");
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = HourTicks, ["within"] = HourTicks + 60 }, "Superfast");
         await WaitTablesAsync(expected, evidence);
         evidence["join"] = await WarmJoinAsync();
         await WaitTablesAsync(expected, evidence);

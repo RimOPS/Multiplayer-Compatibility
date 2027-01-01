@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using LudeonTK;
+using Multiplayer.API;
 using Multiplayer.Client;
 using Multiplayer.Common;
 using RimWorld;
@@ -227,6 +228,8 @@ public static partial class Actions
 
     // Runs the mod's own method on this peer alone, and puts everything back. Before it, no priority has a value that the
     // mod can give, so what it sets shows. Without their jobs the colonists do not drop work that the method turns off.
+    // It runs as if in a command, where neither Multiplayer nor compat's patch takes it for a player's press: the priorities
+    // it gives must not come from the patch that the cases test.
     private static Dictionary<string, Dictionary<string, int>> WorkOut(Pawn pawn)
     {
         var works = DefDatabase<WorkTypeDef>.AllDefsListForReading;
@@ -235,9 +238,10 @@ public static partial class Actions
         var jobs = colonists.Select(p => p.jobs).ToList();
         var showLogs = Traverse.Create(OptimiserSettings()).Field("showLogs");
         var shown = showLogs.GetValue();
-        Multiplayer.Client.Multiplayer.dontSync = true;
+        TickPatch.currentExecutingCmdType = CommandType.Sync;
         try
         {
+            Require(!MP.InInterface, "The mod's own result must not go through the patch for a player's press");
             showLogs.SetValue(false);
             foreach (var colonist in colonists)
             {
@@ -251,7 +255,7 @@ public static partial class Actions
         }
         finally
         {
-            Multiplayer.Client.Multiplayer.dontSync = false;
+            TickPatch.currentExecutingCmdType = null;
             showLogs.SetValue(shown);
             for (var i = 0; i < colonists.Count; i++)
             {
