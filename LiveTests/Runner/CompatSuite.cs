@@ -372,11 +372,11 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// request that times out is given up, so the next one can start.
     /// </summary>
     protected async Task<JsonObject> UseSettingsAsync(Peer peer, string mod, (string Control, JsonNode Value)[] steps,
-        int idle = 0, bool hold = false, JsonObject? state = null, string? modClass = null)
+        int idle = 0, bool hold = false, JsonObject? state = null, string? modClass = null, string? window = null)
     {
         var request = new JsonObject
         {
-            ["mod"] = mod, ["class"] = modClass, ["idle"] = idle, ["hold"] = hold,
+            ["mod"] = mod, ["class"] = modClass, ["window"] = window, ["idle"] = idle, ["hold"] = hold,
             ["steps"] = new JsonArray(steps.Select(s => (JsonNode?)new JsonObject
             {
                 ["control"] = s.Control, ["value"] = s.Value.DeepClone(),
