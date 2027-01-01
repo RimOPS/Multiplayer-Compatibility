@@ -356,7 +356,7 @@ internal sealed class ColonyDaySuite : CompatSuite
     {
         await DraftAsync("cd fighter", true);
         await ForgetAsync();
-        await host.RequestAsync("day raider", "day_raider", new JsonObject { ["name"] = raider }, ct);
+        await host.RequestAsync("day raider", "day_raider", new JsonObject { ["name"] = raider, ["against"] = "cd fighter" }, ct);
         await BothHaveAsync();
         await away.RequestAsync("view", "view_requested", new JsonObject { ["map"] = "outpost" }, ct);
         try

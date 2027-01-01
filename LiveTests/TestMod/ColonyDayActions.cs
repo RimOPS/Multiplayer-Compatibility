@@ -604,7 +604,7 @@ public static partial class Actions
         shooting.Level = 0;
         var melee = fighter.skills.GetSkill(SkillDefOf.Melee);
         melee.passion = Passion.None;
-        melee.Level = 12;
+        melee.Level = 20;
         Put(map, "knife", "MeleeWeapon_Knife", 3, 0);
     }
 
@@ -767,20 +767,22 @@ public static partial class Actions
 
     /// <summary>
     /// Brings "name", a hostile human with a club and no other gear, who attacks the colony, on every peer, "distance"
-    /// cells east of the first map's centre.
+    /// cells east of the first map's centre. The raider fights badly, and the colonist "against" is healed first, so that luck
+    /// does not decide who wins.
     /// </summary>
     [DebugAction(Category, "Live: day raider", allowedGameStates = AllowedGameStates.Playing)]
     public static void DayRaiderRequest()
     {
         var request = Request();
-        DayRaider(Str(request, "name"), Int(request, "distance", 16));
+        DayRaider(Str(request, "name"), Str(request, "against"), Int(request, "distance", 16));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void DayRaider(string name, int distance)
+    public static void DayRaider(string name, string against, int distance)
     {
         RequireSynchronized("A raider must come on every peer");
         Require((name != null) && !Named.ids.ContainsKey(name), $"{name ?? "A raider without a name"} already exists");
+        PatientNamed(against).health.RemoveAllHediffs();
         var map = Find.Maps[0];
         var faction = Find.FactionManager.AllFactionsListForReading
             .Where(f => f.def.humanlikeFaction && !f.Hidden && !f.defeated && f.HostileTo(Faction.OfPlayer))
@@ -789,6 +791,7 @@ public static partial class Actions
         var raider = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Drifter, faction,
             canGeneratePawnRelations: false, mustBeCapableOfViolence: true));
         raider.health.RemoveAllHediffs();
+        raider.skills.GetSkill(SkillDefOf.Melee).Level = 0;
         raider.equipment.DestroyAllEquipment();
         raider.apparel.DestroyAll();
         raider.inventory.DestroyAll();
