@@ -53,8 +53,8 @@ public static partial class Actions
         StateGroups["release"] = _ => ReleaseState();
         StateGroups["animals"] = _ => AnimalsState();
         StateGroups["behaviour"] = _ => BehaviourState();
-        StopConditions["animal acted"] = _ => () => Acted(Find.Maps.First());
-        StopConditions["fish dug"] = _ =>
+        ExactConditions["animal acted"] = _ => () => Acted(Find.Maps.First());
+        ExactConditions["fish dug"] = _ =>
         {
             var map = Find.Maps.First();
             return () => map.listerThings.ThingsOfDef(ThingDef.Named(RawFish)).Any();

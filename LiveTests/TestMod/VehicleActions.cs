@@ -57,10 +57,10 @@ public static partial class Actions
         RegisterVehicleWaits();
         RegisterVehicleCosts();
         RegisterVehiclePaths();
-        StopConditions["vehicle at"] = request =>
+        ExactConditions["vehicle at"] = request =>
         {
             var x = Int(request, "x", 0);
-            return () => NamedThing(Vehicle) is { Spawned: true } vehicle && vehicle.Position.x >= x;
+            return () => WaitingFor is { } vehicle && vehicle.Position.x >= x;
         };
         // Patched before anything calls them, so that no caller can have them inlined.
         GuiHarmony.Patch(AccessTools.Method("Vehicles.Dialog_LoadCargo:BottomButtons"),

@@ -47,12 +47,12 @@ public static partial class Actions
         StateGroups["muffalo"] = _ => MuffaloState();
         StateGroups["bounties"] = _ => BountiesState();
         StateGroups["hideout"] = _ => HideoutState();
-        StopConditions["raid arrived"] = _ =>
+        ExactConditions["raid arrived"] = _ =>
         {
             var map = Find.Maps.First();
             return () => map.mapPawns.AllPawnsSpawned.Any(IsRaider);
         };
-        StopConditions["chemshine drunk"] = _ =>
+        ExactConditions["chemshine drunk"] = _ =>
         {
             var before = ChemshineLeft();
             return () => ChemshineLeft() < before;
