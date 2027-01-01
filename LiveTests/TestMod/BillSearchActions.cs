@@ -38,7 +38,7 @@ public static partial class Actions
     private static void RegisterBillSearch()
     {
         // The worker "pawn" has found ingredients at the tick "since" or later.
-        StopConditions["bill search"] = request =>
+        ExactConditions["bill search"] = request =>
         {
             var worker = Str(request, "pawn");
             var since = Int(request, "since", 0);

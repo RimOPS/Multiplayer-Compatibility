@@ -119,11 +119,15 @@ internal sealed class MapPreviewSuite : CompatSuite
         await host.RequestAsync("preview site", "preview_site_made", new JsonObject { ["name"] = Site }, ct);
         await host.RequestAsync("caravan", "caravan_formed",
             new JsonObject { ["name"] = Caravan, ["pawns"] = new JsonArray("traveller") }, ct);
+        // The state fails on a game that doesn't know the caravan by its name yet.
+        await BothHaveAsync();
         await WaitState(new JsonObject { ["world_objects"] = new JsonArray(Caravan, Site) });
         // The client now looks at the world.
         var sent = await SendCaravan(client, Caravan, Site, "ApproachSite");
         await WaitCaravanSentAsync(sent);
-        await RunUntilStoppedAsync("caravan near", new JsonObject { ["caravan"] = Caravan, ["ticks"] = 2000 }, "Ultrafast", timeoutSeconds: 600);
+        // A costly tile alone takes up to 30,000 ticks.
+        await RunAndStopAsync("caravan near", new JsonObject { ["caravan"] = Caravan, ["ticks"] = 2000, ["within"] = 60_000 },
+            "Ultrafast", timeoutSeconds: 600);
 
         await client.RequestAsync("browse tiles", "browsing",
             new JsonObject { ["count"] = Tiles, ["caravan"] = Caravan, ["ticks"] = ArrivalTicks }, ct);
@@ -172,6 +176,7 @@ internal sealed class MapPreviewSuite : CompatSuite
     private async Task WaitBrowsedAsync()
     {
         var deadline = DateTime.UtcNow.AddSeconds((Tiles * 30) + 60);
+        var looks = new Looks();
         while ((bool)(await OwnAsync(client))["browsing"]!)
         {
             if (DateTime.UtcNow >= deadline)
@@ -180,7 +185,7 @@ internal sealed class MapPreviewSuite : CompatSuite
             }
 
             await WaitPair();
-            await Task.Delay(500, ct);
+            await looks.NextAsync(ct);
         }
     }
 
@@ -204,7 +209,7 @@ internal sealed class MapPreviewSuite : CompatSuite
 
     private async Task<JsonNode> RunOnAsync()
     {
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = TicksAfter }, Speed3);
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = TicksAfter }, Speed3);
         return Arr(await WaitState(new JsonObject { ["all_maps"] = true }));
     }
 }

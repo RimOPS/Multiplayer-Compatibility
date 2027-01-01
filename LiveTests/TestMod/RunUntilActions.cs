@@ -13,35 +13,26 @@ namespace LiveTests;
 // condition, and on a slow connection a drive or a flight is over by then.
 public static partial class Actions
 {
-    /// <summary>
-    /// What "run until" can wait for, by name: each takes the request and returns the condition. They are asked every frame,
-    /// so they only read plain fields: making a thing's buttons, for example, can change it.
-    /// </summary>
-    private static readonly Dictionary<string, Func<JsonElement, Func<bool>>> StopConditions = new();
-
     // What the running game waits for before it pauses, on the peer that was asked.
     private static Func<bool> stopWhen;
     private static string stopReason;
     private static string stopRequestId;
     private static int stopLimit;
-    private static Func<int> stopClock;
+
+    // The first map's clock, by which the exact pause counts too. The game's own runs ahead of it while the game holds the
+    // map at normal speed, as it does in a fight.
+    private static int MapTicks => Find.Maps[0].AsyncTime().mapTicks;
 
     private static void RegisterRunUntil()
     {
         GuiHarmony.Patch(AccessTools.Method(typeof(Root_Play), nameof(Root_Play.Update)),
             postfix: new HarmonyMethod(typeof(Actions), nameof(StopOnceReached)));
-        StopConditions["ticks"] = request =>
+        ExactConditions["gone"] = request =>
         {
-            var clock = ClockOf(request);
-            var end = clock() + Int(request, "count", 0);
-            return () => clock() >= end;
+            var thing = NamedThing(Str(request, "thing"));
+            return () => thing is not { Spawned: true };
         };
-        StopConditions["gone"] = request =>
-        {
-            var name = Str(request, "thing");
-            return () => NamedThing(name) is not { Spawned: true };
-        };
-        StopConditions["powered"] = request =>
+        ExactConditions["powered"] = request =>
         {
             var power = NamedThing(Str(request, "thing")).TryGetComp<CompPowerTrader>();
             Require(power != null, "The thing uses no power");
@@ -49,27 +40,12 @@ public static partial class Actions
         };
     }
 
-    // The game's own clock, or with "clock": "map" that of the first map. They part when the game holds a map at normal
-    // speed, as it does in a fight, while the other clock goes on fast.
-    private static Func<int> ClockOf(JsonElement request)
-    {
-        switch (Str(request, "clock"))
-        {
-            case null:
-                return () => Find.TickManager.TicksGame;
-            case "map":
-                var time = Find.Maps[0].AsyncTime();
-                return () => time.mapTicks;
-            case var other:
-                throw new InvalidOperationException($"\"clock\" is \"map\" or left out, not {other}");
-        }
-    }
-
     /// <summary>
     /// Runs the game at "speed" (Normal without one), pauses it as soon as "until" holds, one of
-    /// <see cref="StopConditions"/> with its own arguments, and then reports "run_stopped". With "within" it also pauses
-    /// after that many ticks, and reports "late". With "clock": "map" the ticks are those of the first map. "nothing"
-    /// pauses at once and forgets what an earlier request waited for.
+    /// <see cref="ExactConditions"/> with its own arguments, and then reports "run_stopped". Those are the conditions of
+    /// the harness's exact pause too, which asks them after every tick, in both games: they only read, and only what is the
+    /// same for every player. With "within" it also pauses after that many ticks, and reports "late". "nothing" pauses at
+    /// once and forgets what an earlier request waited for.
     /// </summary>
     [DebugAction(Category, "Live: run until", allowedGameStates = AllowedGameStates.Playing)]
     public static void RunUntil()
@@ -84,12 +60,11 @@ public static partial class Actions
             return;
         }
 
-        Require(stopReason != null && StopConditions.ContainsKey(stopReason), $"Unknown thing to wait for: {stopReason}");
+        Require(stopReason != null && ExactConditions.ContainsKey(stopReason), $"Unknown thing to wait for: {stopReason}");
         Require(System.Enum.TryParse(Str(request, "speed") ?? nameof(TimeSpeed.Normal), out TimeSpeed speed) && speed != TimeSpeed.Paused,
             "\"speed\" is Normal, Fast, Superfast or Ultrafast");
-        stopWhen = StopConditions[stopReason](request.Clone());
-        stopLimit = Int(request, "within", 0) is > 0 and var within ? ClockOf(request)() + within : int.MaxValue;
-        stopClock = ClockOf(request);
+        stopWhen = ExactConditions[stopReason](request.Clone());
+        stopLimit = Int(request, "within", 0) is > 0 and var within ? MapTicks + within : int.MaxValue;
         SetSpeed(speed);
     }
 
@@ -106,7 +81,7 @@ public static partial class Actions
         {
             StopNow();
         }
-        else if (stopClock() >= stopLimit)
+        else if (MapTicks >= stopLimit)
         {
             StopNow(late: true);
         }
