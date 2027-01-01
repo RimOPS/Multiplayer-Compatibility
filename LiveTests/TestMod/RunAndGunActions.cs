@@ -140,7 +140,6 @@ public static partial class Actions
     public static void RagPanic()
     {
         PanicGunner();
-        Emit("panic", new { });
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -148,13 +147,13 @@ public static partial class Actions
     {
         RequireSynchronized("Start panic on both peers");
         Gunner.mindState.mentalStateHandler.TryStartMentalState(MentalStateDefOf.PanicFlee, forced: true);
+        Emit("panic", new { });
     }
 
     [DebugAction(Category, "Live: rag range", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void RagRange()
     {
         MakeRange();
-        Emit("range", new { });
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -181,6 +180,8 @@ public static partial class Actions
         // A hit would end its wait, and it would fight back.
         target.stances.stunner.StunFor(3000, null, addBattleLog: false);
         Named.ids["scyther"] = target.thingIDNumber;
+        // Only now: a case goes on after the answer, and needs the range to be there.
+        Emit("range", new { });
     }
 
     [DebugAction(Category, "Live: rag move", allowedGameStates = AllowedGameStates.PlayingOnMap)]
