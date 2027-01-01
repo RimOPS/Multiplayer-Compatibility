@@ -180,12 +180,21 @@ public static partial class Actions
 
     private static void NoteDowned(Pawn ___pawn)
     {
-        Note("fell", $"{ThingName(___pawn)} is down");
+        NoteFallen(___pawn, "down");
     }
 
     private static void NoteDied(Pawn __instance)
     {
-        Note("fell", $"{ThingName(__instance)} is dead");
+        NoteFallen(__instance, "dead");
+    }
+
+    // Only a pawn that a scene named: one that the game is still making can be down for a moment before it is healed.
+    private static void NoteFallen(Pawn pawn, string how)
+    {
+        if (Named.ids.ContainsValue(pawn.thingIDNumber))
+        {
+            Note("fell", $"{ThingName(pawn)} is {how}");
+        }
     }
 
     private static void NoteArmed(Pawn_EquipmentTracker __instance, ThingWithComps newEq)
@@ -409,6 +418,8 @@ public static partial class Actions
     {
         MakeColonist(DayPrefix + name, null, violent, work, true, weapon, 1f, null);
         var pawn = NamedPawn(DayPrefix + name);
+        // Some are made old and ill, and then take several times as long.
+        pawn.health.RemoveAllHediffs();
         pawn.inventory.DestroyAll();
         pawn.Position = map.Center + new IntVec3(dx, 0, dz);
         pawn.Notify_Teleported(endCurrentJob: true, resetTweenedPos: true);
@@ -777,6 +788,7 @@ public static partial class Actions
         Require(faction != null, "The world has no hostile human faction");
         var raider = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Drifter, faction,
             canGeneratePawnRelations: false, mustBeCapableOfViolence: true));
+        raider.health.RemoveAllHediffs();
         raider.equipment.DestroyAllEquipment();
         raider.apparel.DestroyAll();
         raider.inventory.DestroyAll();
