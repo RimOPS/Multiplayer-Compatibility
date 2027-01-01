@@ -27,7 +27,7 @@ public static partial class Actions
 
     private static readonly Queue<(string Control, JsonElement Value)> ControlSteps = new();
     private static readonly List<object> ControlsUsed = [];
-    private static Dialog_ModSettings controlWindow;
+    private static Window controlWindow;
     private static string controlRequestId;
     private static bool controlsHooked, controlUsedThisDraw, controlWindowDrawing;
     private static JsonElement? controlCloseState;
@@ -106,14 +106,15 @@ public static partial class Actions
 
     /// <summary>
     /// Opens the settings window of "mod" (a package ID) on this peer, uses its controls and closes it. "class" is the
-    /// full name of its Mod class, for a mod with several. "steps" lists what to do, one step in each draw: "control"
-    /// is the start of a control's label, or "slider 3" for the third slider the window draws, for one without a label,
-    /// and "value" what it gives the window, a bool for a checkbox, a number for a slider and true for a radio button.
-    /// With the value true, "tab General" opens the tab with that label, "row Lake" clicks a table's row by its whole
-    /// label, "button Reset" clicks the button whose label starts so, and "dialog" answers a message box with its first
-    /// button. "field Size" types a number into the field whose whole label, drawn just before it, is Size. "idle" is
-    /// how many more times the window then draws untouched, and with "hold" the mouse button counts as held until the
-    /// window closes, as in a slider's drag. "state" is a state request, answered as "at_close" right after the window
+    /// full name of its Mod class, for a mod with several, and "window" a name in SettingsWindows, for settings in another
+    /// window. "steps" lists what to do, one step in each draw: "control" is the start of a control's label, or "slider 3"
+    /// for the third slider the window draws, for one without a label, and "value" what it gives the window, a bool for a
+    /// checkbox, a number for a slider and true for a radio button. "field Size" types a number into the field whose whole
+    /// label, drawn just before it, is Size. With the value true, "tab General" opens the tab with that label, "row Lake"
+    /// clicks a table's row by its whole label, "button Reset" clicks the button whose label starts so, "dialog" answers a
+    /// message box with its first button, and "menu Low" chooses that option of an open menu.
+    /// "idle" is how many more times the window then draws untouched, and with "hold" the mouse button counts as held until
+    /// the window closes, as in a slider's drag. "state" is a state request, answered as "at_close" right after the window
     /// closed, before any command it sent can run. For example {"mod": "author.mymod", "steps":
     /// [{"control": "Fast mode", "value": true}], "idle": 5}.
     /// </summary>
@@ -124,8 +125,9 @@ public static partial class Actions
         Require(controlWindow == null && settingWindow == null, "A settings window is still open");
         var request = Request();
         var name = Str(request, "class");
-        var mod = name == null ? ModHandle(Str(request, "mod")) : LoadedModManager.GetMod(AccessTools.TypeByName(name));
-        Require(mod != null, $"No loaded mod has the Mod class {name}");
+        var other = Str(request, "window");
+        var mod = other != null ? null : name == null ? ModHandle(Str(request, "mod")) : LoadedModManager.GetMod(AccessTools.TypeByName(name));
+        Require(mod != null || other != null, $"No loaded mod has the Mod class {name}");
         ControlSteps.Clear();
         ControlsUsed.Clear();
         foreach (var step in request.GetProperty("steps").EnumerateArray())
@@ -144,7 +146,7 @@ public static partial class Actions
         guiEvents = 0;
         lastGuiError = null;
         controlRequestId = RequestId;
-        controlWindow = new Dialog_ModSettings(mod);
+        controlWindow = other == null ? new Dialog_ModSettings(mod) : SettingsWindows[other](request);
         Find.WindowStack.Add(controlWindow);
     }
 
@@ -208,12 +210,32 @@ public static partial class Actions
         controlsHooked = true;
     }
 
-    private static void ControlWindowDrawing(Dialog_ModSettings __instance)
+    // Windows other than the game's own that change a mod's settings, by the name a request gives as "window".
+    private static readonly Dictionary<string, Func<JsonElement, Window>> SettingsWindows = new();
+    private static readonly HashSet<Type> HookedWindows = [];
+
+    // What such a window calls the row it is drawing, for rows whose buttons have no label of their own.
+    private static string settingRow;
+
+    // Lets the steps of a request use the controls of this window.
+    private static void HookSettingsWindow(Type type)
+    {
+        if (HookedWindows.Add(type))
+        {
+            // First, so that a message box or a menu is answered before compat looks at the window, as in the game.
+            GuiHarmony.Patch(AccessTools.Method(type, nameof(Window.DoWindowContents)),
+                prefix: new HarmonyMethod(typeof(Actions), nameof(ControlWindowDrawing)) { priority = Priority.First },
+                postfix: new HarmonyMethod(typeof(Actions), nameof(ControlWindowDrawn)));
+        }
+    }
+
+    private static void ControlWindowDrawing(Window __instance)
     {
         controlWindowDrawing = ReferenceEquals(__instance, controlWindow);
         controlUsedThisDraw = false;
         slidersDrawn = 0;
         lastLabel = null;
+        settingRow = null;
         AnswerDialog();
     }
 
@@ -253,6 +275,11 @@ public static partial class Actions
             ControlsUsed.Add(new { control = "button " + label });
             __result = true;
         }
+        else if (settingRow != null && TakeStep($"{settingRow} {label}", out _, whole: true))
+        {
+            ControlsUsed.Add(new { control = $"{settingRow} {label}" });
+            __result = true;
+        }
     }
 
     // The text goes with the number, as when a player has typed all of it.
@@ -274,6 +301,20 @@ public static partial class Actions
             ControlsUsed.Add(new { control = "dialog", text = dialog.text.ToString() });
             dialog.Close(doCloseSound: false);
             dialog.buttonAAction?.Invoke();
+        }
+
+        if (Find.WindowStack.WindowOfType<FloatMenu>() is { } menu)
+        {
+            foreach (var option in (List<FloatMenuOption>)ReadPath(menu, "options"))
+            {
+                if (TakeStep("menu " + option.Label, out _, whole: true))
+                {
+                    ControlsUsed.Add(new { control = "menu " + option.Label });
+                    option.Chosen(false, menu);
+                    menu.Close(doCloseSound: false);
+                    break;
+                }
+            }
         }
     }
 
@@ -329,7 +370,7 @@ public static partial class Actions
         return true;
     }
 
-    private static void ControlWindowDrawn(Dialog_ModSettings __instance)
+    private static void ControlWindowDrawn(Window __instance)
     {
         if (!ReferenceEquals(__instance, controlWindow))
         {
@@ -353,7 +394,7 @@ public static partial class Actions
         {
             return;
         }
-        else if (controlUsedThisDraw)
+        else if (controlUsedThisDraw && __instance.IsOpen)
         {
             // Close in a later draw, as a player does.
             return;
@@ -361,7 +402,11 @@ public static partial class Actions
 
         var window = controlWindow;
         controlWindow = null;
-        window.Close(doCloseSound: false);
+        if (window.IsOpen)
+        {
+            window.Close(doCloseSound: false);
+        }
+
         mouseHeld = false;
         Emit("settings_used", new
         {

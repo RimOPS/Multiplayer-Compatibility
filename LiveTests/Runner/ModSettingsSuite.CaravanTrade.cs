@@ -226,7 +226,7 @@ internal sealed partial class ModSettingsSuite
         {
             var before = await WaitPeersAsync(state, [],
                 r => (DefValue(r, TravelingEffect) == effect) && (bool)MoodOf(r, traveller)["travels"]!);
-            await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = MoodTicks }, "Ultrafast");
+            await RunAndStopAsync("ticks", new JsonObject { ["count"] = MoodTicks }, "Ultrafast");
             var after = await WaitPeersAsync(state, []);
             var evidence = new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after) };
             foreach (var peer in after)

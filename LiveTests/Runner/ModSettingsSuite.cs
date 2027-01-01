@@ -197,7 +197,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(RoomStageMidGameAsync)) { NeedsWindow = true },
             new("SET02c", "Client rejoins after the change to Realistic Rooms; the 5x5 bedroom is still average-sized on "
                 + "both peers",
-                () => MidGameAsync(RoomStageAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(RoomStageAfterRejoinAsync))) { NeedsWindow = true },
             new("SET02d", "Client turns off Realistic Rooms' filth tweak after only it has looked at a dirty bedroom; the "
                 + "room and the pawn in it get the uglier dirt on both peers, and the room still after a rejoin",
                 () => MidGameAsync(FilthTweakAsync)) { NeedsWindow = true },
@@ -209,7 +209,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(StonecuttingMidGameAsync)) { NeedsWindow = true },
             new("SET03c", "Client rejoins after the change to Stonecutting Extended; a pawn who cuts blocks still learns "
                 + "Artistic on both peers",
-                () => MidGameAsync(StonecuttingAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(StonecuttingAfterRejoinAsync))) { NeedsWindow = true },
             new("SET03d", "Two colonies each keep their own stonecutting work and skill as the game switches between them, "
                 + "and a skill the mod does not have is refused",
                 () => MidGameAsync(StonecuttingColoniesAsync)),
@@ -220,7 +220,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 + "the job's first step",
                 () => MidGameAsync(() => DestroyAsync("b", true))) { NeedsWindow = true },
             new("SET05c", "Client rejoins after the change to Destroy Item; both peers still destroy an item at once",
-                () => MidGameAsync(DestroyAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(DestroyAfterRejoinAsync))) { NeedsWindow = true },
             new("SET05d", "Client uses Destroy Item's settings window: drawing it sends nothing, a slider's drag is one "
                 + "change, two changes in a row both count, and a change taken back at once is gone",
                 () => MidGameAsync(DestroyWindowAsync)) { NeedsWindow = true },
@@ -248,7 +248,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(() => CookPickAsync("b", true, farAllowed: true))) { NeedsWindow = true },
             new("SET09c", "Client rejoins after the change to Cook Spoiling First; a new cook still takes the food outside "
                 + "the home area on both peers",
-                () => MidGameAsync(CookPickAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(CookPickAfterRejoinAsync))) { NeedsWindow = true },
             new("SET10b", "Client turns off Common Sense's separate meals mid-game; a meal put down on an insect-meat "
                 + "meal stacks alike",
                 () => MidGameAsync(() => MealsAsync("b", true)))
@@ -521,7 +521,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         }
 
         // The need follows what the pawn sees every 150 ticks: two rounds.
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 300 }, "Ultrafast");
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 300 }, "Ultrafast");
         var later = await WaitPeersAsync(state, []);
         evidence["later"] = Arr(later);
         RequireUntweakedRoom(later, clean, evidence);
@@ -708,7 +708,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         var before = (await WaitPeersAsync(state, []))[0]["state"]!.AsObject();
         var after = await NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStoppedAsync("learned", new JsonObject
+            await RunAndStopAsync("learned", new JsonObject
             {
                 ["pawn"] = cutter, ["skills"] = new JsonArray("Artistic", "Crafting"), ["within"] = WorkTicks,
             }, "Ultrafast");
@@ -881,9 +881,8 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         JsonObject[] after;
         try
         {
-            // At normal speed: a damaged item is gone after some 1500 ticks, and the pause comes a few updates late.
-            await RunUntilStoppedAsync("damaged", new JsonObject { ["thing"] = item, ["within"] = WorkTicks },
-                timeoutSeconds: 300);
+            // A damaged item is gone after some 1500 ticks, long after the stop.
+            await RunAndStopAsync("damaged", new JsonObject { ["thing"] = item, ["within"] = WorkTicks });
             after = await WaitInspect();
         }
         catch (Exception e) when (e is CaseFailure or TimeoutException)
@@ -1110,7 +1109,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         // The spot moves a lord on the first tick after it came, on both peers, unless the client's setting is off.
         var moved = await NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStoppedAsync("chill spot", new JsonObject
+            await RunAndStopAsync("chill spot", new JsonObject
             {
                 ["visitor"] = visitor, ["at"] = spot, ["within"] = 600,
             }, "Ultrafast");
@@ -1126,7 +1125,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
     {
         return NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 120 }, "Ultrafast");
+            await RunAndStopAsync("ticks", new JsonObject { ["count"] = 120 }, "Ultrafast");
             return await WaitPeersAsync(state, []);
         });
     }
@@ -1234,7 +1233,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
             }, ct);
             // A stove spawned while paused gets power once the game runs; unpowered, it offers its cook no job.
             await SpawnPowered((stove, "ElectricStove"));
-            await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = stove, ["within"] = 2500 }, "Ultrafast");
+            await RunAndStopAsync("powered", new JsonObject { ["thing"] = stove, ["within"] = 2500 }, "Ultrafast");
             // While the game ran, a pawn may have put potatoes of its own on the map, which the cook could take.
             await host.RequestAsync("destroy", "destroyed", new JsonObject
             {
@@ -1292,7 +1291,7 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         Exception? stopped = null;
         try
         {
-            await RunUntilStoppedAsync("bill search", new JsonObject
+            await RunAndStopAsync("bill search", new JsonObject
             {
                 ["pawn"] = cook, ["since"] = step.Tick, ["within"] = WorkTicks,
             }, "Ultrafast");

@@ -32,21 +32,21 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(VehicleCamp));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(BlockCampEdge));
         RegisterVehicleFlight();
-        StopConditions["vehicle caravan"] = _ => () => VehicleCaravans.Any();
-        StopConditions["vehicle caravan left"] = request =>
+        ExactConditions["vehicle caravan"] = _ => () => VehicleCaravans.Any();
+        ExactConditions["vehicle caravan left"] = request =>
         {
             var tile = Int(request, "tile", -1);
             var orStopped = Flag(request, "or_stopped");
             return () => VehicleCaravans.Any(c => c.Tile.tileId != tile || (orStopped && !(bool)ReadPath(c, "vehiclePather.Moving")));
         };
-        StopConditions["flying"] = _ => () => Find.WorldObjects.AllWorldObjects.Any(o => o.GetType().Name == "AerialVehicleInFlight");
-        StopConditions["new map"] = _ =>
+        ExactConditions["flying"] = _ => () => Find.WorldObjects.AllWorldObjects.Any(o => o.GetType().Name == "AerialVehicleInFlight");
+        ExactConditions["new map"] = _ =>
         {
             var maps = Find.Maps.Count;
             return () => Find.Maps.Count > maps;
         };
-        StopConditions["flyer on another map"] = _ => () =>
-            NamedThing(Flyer) is { Spawned: true } flyer && flyer.Map != Find.Maps.First();
+        ExactConditions["flyer on another map"] = _ => () =>
+            SpawnedPawn(Flyer) is { } flyer && flyer.Map != Find.Maps.First();
         StateGroups["vehicle_world"] = _ => VehicleWorldState();
         StateGroups["form_window"] = _ => FormWindowState();
         StateGroups["viewed_map"] = _ => Find.CurrentMap?.Tile.tileId;
@@ -615,6 +615,7 @@ public static partial class Actions
             gathering = Find.Maps.First().lordManager.lords.Where(l => l.LordJob is LordJob_FormAndSendCaravan
                 || l.LordJob.GetType().Name == "LordJob_FormAndSendVehicles").Select(l => l.CurLordToil.GetType().Name).ToArray(),
             road_cost = RoadCost(),
+            roads_ignore_biomes = (bool)ReadPath(AccessTools.Field("Vehicles.VehicleMod:settings").GetValue(null), "main.ignoreBiomeCostOnRoads"),
             trades = TradeStates(),
             settlement_stock = SettlementStock(),
             settlement_tile = SettlementOfCase?.Tile.tileId,

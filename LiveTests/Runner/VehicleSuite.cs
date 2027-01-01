@@ -8,9 +8,6 @@ namespace LiveTests.Runner;
 /// </summary>
 internal abstract class VehicleSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
-    // A covered window can slow the game to about 12 steps per second, which is 72 ticks at Superfast.
-    protected const int WaitSeconds = 300;
-
     protected const double Tank = 80;
 
     // Vehicle Framework works out the world's costs in the background, and logs errors when its game is replaced meanwhile.
@@ -81,27 +78,21 @@ internal abstract class VehicleSuite(Peer hostPeer, Peer clientPeer, Cancellatio
     }
 
     // Runs until the vehicle stands at an offset from where it was.
-    protected Task RunToAsync(JsonObject from, int dx, int dz)
+    protected Task RunToAsync(JsonObject from, int dx, int dz, string? speed = null)
     {
         var start = Coordinates(from);
-        return RunAsync("vehicle stopped", new JsonObject { ["x"] = start[0] + dx, ["z"] = start[2] + dz });
+        return RunAndStopAsync("vehicle stopped", new JsonObject { ["x"] = start[0] + dx, ["z"] = start[2] + dz }, speed);
     }
 
-    // At normal speed: the vehicle must still be on its way at the pause, which at Superfast comes up to three cells later.
+    // The vehicle is still on its way after it: a cell takes more ticks than the 14 that a stop can come late.
     protected Task RunOneCellAsync(JsonObject from)
     {
-        return RunAsync("vehicle at", new JsonObject { ["x"] = Coordinates(from)[0] + 1 }, "Normal");
+        return RunAndStopAsync("vehicle at", new JsonObject { ["x"] = Coordinates(from)[0] + 1 });
     }
 
-    protected Task RunForAsync(int ticks, string speed = "Superfast")
+    protected Task RunForAsync(int ticks, string? speed = null)
     {
-        return RunAsync("ticks", new JsonObject { ["count"] = ticks }, speed);
-    }
-
-    // Superfast, as what the cases wait for lasts: it still holds when the pause comes some 50 ticks late.
-    protected Task RunAsync(string until, JsonObject? with = null, string speed = "Superfast")
-    {
-        return RunUntilStoppedAsync(until, with, speed, WaitSeconds);
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks }, speed);
     }
 
     protected static JsonObject VehicleRequest() => new() { ["vehicle"] = true };

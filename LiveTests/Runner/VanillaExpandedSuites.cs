@@ -7,7 +7,7 @@ namespace LiveTests.Runner;
 // VanillaExpandedFrameworkSuite.cs.
 
 // TODO RIMW-322: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>VFE Security: the deploy and submerge buttons of its concealed barrier, which compat syncs per building.</summary>
 internal sealed class VfeSecuritySuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
@@ -97,7 +97,7 @@ internal sealed class VanillaFurnitureExpandedSuite(Peer hostPeer, Peer clientPe
 }
 
 // TODO RIMW-316: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// Vanilla Hair Expanded: the hairstyle window a colonist's job opens at a barber table on every peer. Compat syncs
 /// the choice, watched while the window draws, and the confirm and close.
@@ -152,7 +152,7 @@ internal sealed class VanillaHairExpandedSuite(Peer hostPeer, Peer clientPeer, C
 }
 
 // TODO RIMW-320: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// VFE Pirates: the warcasket customization window, which a colonist's entombing job opens on every peer. Compat sends
 /// colour changes made while it draws, and the accept.
@@ -305,7 +305,7 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
         var after = await FactoryAsync();
         RequireTime(before, after, 1.5);
 
-        await RunUntilStoppedAsync("factory finished", new JsonObject { ["within"] = Left(after) + 500 }, "Ultrafast");
+        await RunAndStopAsync("factory finished", new JsonObject { ["within"] = Left(after) + 500 }, "Ultrafast");
         var end = await FactoryAsync();
         return end["finished"]!.AsArray().Count == 1 && (int)end["steel"]! == 15
             ? Evidence(before, after, end)
@@ -359,7 +359,7 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
         await FactoryAsync(f => (string?)f["process"] == "VFEFactory_SmeltMetalFromSlag");
         await host.RequestAsync("fill processor", "processor_filled", new JsonObject { ["thing"] = Factory }, ct);
         await RunAsync(GenRareTicks + 10);
-        await RunUntilStoppedAsync("after rare tick",
+        await RunAndStopAsync("after rare tick",
             new JsonObject { ["thing"] = Factory, ["ticks"] = 10, ["within"] = 2 * GenRareTicks }, "Ultrafast");
         return await FactoryAsync(f => Left(f) > 0 && Left(f) < (int)f["ticks"]!);
     }
@@ -378,7 +378,7 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
     private Task CloseAsync(Peer peer) => Invoke(peer, Overclock, "Close", ["false"], on: "window");
 
     private Task RunAsync(int ticks) =>
-        RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
+        RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
 
     // The smelter, once both peers agree on it and the condition holds.
     private async Task<JsonNode> FactoryAsync(Func<JsonNode, bool>? condition = null)

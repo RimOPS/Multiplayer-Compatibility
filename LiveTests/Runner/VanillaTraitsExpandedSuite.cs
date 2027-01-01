@@ -47,13 +47,13 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
             new("VTE02", "Client orders a rebel and a submissive colonist to work; the rebel gets slower and the other faster on both peers",
                 OrderAsync),
             new("VTE03", "Client rejoins after such orders; an hour after they ended, both colonists work as before on both peers",
-                WearsOffAsync),
+                () => WithOrdinaryPauseAsync(WearsOffAsync)),
             new("VTE04", "Both players order an absent-minded colonist each to man a mortar; the same one forgets it on both peers",
                 ForgetsAsync),
             new("VTE05", "Client keeps moving absent-minded colonists from one mortar to another while the game runs; both peers stay alike",
                 ReordersAsync),
             new("VTE06", "Client rejoins while absent-minded colonists follow orders; the same one forgets the order on both peers",
-                ForgetsAfterRejoinAsync),
+                () => WithOrdinaryPauseAsync(ForgetsAfterRejoinAsync)),
             new("VTE07", "Client drafts and orders a sleeping heavy sleeper, who sleeps on; another sleeper obeys, alike on both peers",
                 SleeperAsync),
             new("VTE08", "Client drafts cowards beside an enemy; one flees, alike on both peers", CowardAsync),
@@ -61,9 +61,9 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
             new("VTE10", "Client unticks traits in the mod's settings during the game; new colonists get the same traits on both peers",
                 SettingsAsync) { NeedsWindow = true },
             new("VTE11", "Client rejoins while absent-minded colonists follow orders, and drafts them; both peers stay alike",
-                DraftAfterRejoinAsync),
+                () => WithOrdinaryPauseAsync(DraftAfterRejoinAsync)),
             new("VTE12", "Client rejoins and orders absent-minded colonists to equip weapons at their feet, as with Royalty and Biotech; both peers stay alike",
-                EquipAfterRejoinAsync),
+                () => WithOrdinaryPauseAsync(EquipAfterRejoinAsync)),
         ];
     }
 
@@ -73,7 +73,8 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
         await RunForAsync(60);
         var before = await PeersAsync();
         var menu = await MenuAsync(client, "rebel", "rock 1", choose: false);
-        await RunForAsync(180);
+        // At normal speed: at Ultrafast the game draws the menu only a few times in these ticks.
+        await RunForAsync(180, "Normal");
         var open = await PeersAsync();
         var closed = await client.RequestAsync("close order menu", "order_menu_closed", [], ct);
         await RunForAsync(180);
@@ -246,7 +247,7 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
 
         try
         {
-            await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 180 }, timeoutSeconds: 60);
+            await RunAndStopAsync("ticks", new JsonObject { ["count"] = 180 }, timeoutSeconds: 60);
             var after = await PeersAsync();
             return Check(FourNames.All(n => ended(Pawn(after, n)) && !(bool)Pawn(after, n)["remembers_order"]!
                     && reports.All(r => !(bool)Pawn(r.Value!.AsObject(), n)["remembers_order"]!)),
@@ -262,7 +263,7 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
     // in the two hours after a colonist forgot one, which may have been an earlier order.
     private async Task<JsonNode> ForgetAsync(JsonObject ordered, Dictionary<string, string> orders)
     {
-        await RunUntilStoppedAsync("order forgotten", PawnsRequest(orders.Keys), "Superfast", timeoutSeconds: 600);
+        await RunAndStopAsync("order forgotten", PawnsRequest(orders.Keys, within: 60000), "Ultrafast", timeoutSeconds: 600);
         await RunForAsync(120);
         var after = await PeersAsync();
         return Check(orders.All(o => Obeys(ordered, o.Key, o.Value) || Dropped(ordered, o.Key) > 0)
@@ -317,7 +318,7 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
         }
 
         await LayOutAsync(pawns, rocks: 2);
-        await RunUntilStoppedAsync("asleep", PawnsRequest(["heavy", "light"]));
+        await RunAndStopAsync("asleep", PawnsRequest(["heavy", "light"]));
         var asleep = await PeersAsync();
         await MenuAsync(client, "heavy", "rock 1", choose: true);
         await MenuAsync(client, "light", "rock 2", choose: true);
@@ -343,9 +344,10 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
             await DraftAsync(name);
         }
 
+        // At Superfast: a coward that stands still again can flee a second time soon.
         // A drafted coward stands still, runs away and stands still again, about 17 cells away on open ground; 35 is the limit.
         // One that leaves the map instead gives up after 1000 ticks, much further away, or is gone.
-        await RunUntilStoppedAsync("drafted pawn elsewhere", PawnsRequest(names), timeoutSeconds: 600);
+        await RunAndStopAsync("drafted pawn elsewhere", PawnsRequest(names, within: 40000), "Superfast", timeoutSeconds: 600);
         var after = await PeersAsync();
         return Check(names.All(n => Present(after, n) && (bool)Pawn(after, n)["drafted"]! && Moved(before, after, n) <= 35)
                 && names.Any(n => Moved(before, after, n) > 0),
@@ -450,14 +452,14 @@ internal class VanillaTraitsExpandedSuite : CompatSuite
         return Traits(pair[0]);
     }
 
-    private Task RunForAsync(int ticks, string speed = "Normal")
+    private Task RunForAsync(int ticks, string? speed = null)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks }, speed);
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks }, speed);
     }
 
-    private static JsonObject PawnsRequest(IEnumerable<string> names)
+    private static JsonObject PawnsRequest(IEnumerable<string> names, int within = 10000)
     {
-        return new JsonObject { ["pawns"] = new JsonArray(names.Select(n => (JsonNode)n).ToArray()) };
+        return new JsonObject { ["pawns"] = new JsonArray(names.Select(n => (JsonNode)n).ToArray()), ["within"] = within };
     }
 
     private static JsonObject TraitsRequest() => new() { ["traits"] = true };
