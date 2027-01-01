@@ -38,6 +38,7 @@ internal sealed class SyncedModSettings
 
     private readonly string _modId;
     private readonly Type _modType;
+    private Type _secondWindow;
     private readonly Setting[] _settings;
 
     // What the settings window reads and writes: the same settings, or those of a copy made for the window.
@@ -125,9 +126,10 @@ internal sealed class SyncedModSettings
     /// </summary>
     /// <param name="content">The mod.</param>
     /// <param name="modType">Its Mod class, whose settings window changes the settings.</param>
-    /// <param name="settings">The settings, as the game reads them. The window must not write these.</param>
+    /// <param name="settings">The settings as the game reads them.</param>
     /// <param name="windowSettings">
     /// The same settings in the same order, in a copy that the window draws while <see cref="OwnsWindow"/>.
+    /// Pass null for a window that only edits fields in place. We restore them after each draw.
     /// </param>
     /// <param name="installedChanged">
     /// Brings what the game derives from the settings up to date, after the game's values replaced others or on leaving
@@ -178,10 +180,22 @@ internal sealed class SyncedModSettings
             return mod;
         }
 
+        PatchWindow(modType);
+        return mod;
+    }
+
+    // One package has one save record and command target, even when it exposes two settings windows.
+    public void AddWindow(Type modType)
+    {
+        _secondWindow = modType;
+        PatchWindow(modType);
+    }
+
+    private static void PatchWindow(Type modType)
+    {
         MpCompat.harmony.Patch(AccessTools.DeclaredMethod(modType, nameof(Mod.DoSettingsWindowContents)),
             prefix: new HarmonyMethod(typeof(SyncedModSettings), nameof(PreDraw)),
             finalizer: new HarmonyMethod(typeof(SyncedModSettings), nameof(PostDraw)));
-        return mod;
     }
 
     /// <summary>Whether a multiplayer game with values for the mod is running, so that its fields hold a colony's.</summary>
@@ -611,7 +625,7 @@ internal sealed class SyncedModSettings
 
     private static SyncedModSettings ModOf(Mod mod)
     {
-        return mod == null ? null : Mods.FirstOrDefault(m => m._modType == mod.GetType());
+        return mod == null ? null : Mods.FirstOrDefault(m => m._modType == mod.GetType() || m._secondWindow == mod.GetType());
     }
 
     #endregion
@@ -673,9 +687,9 @@ internal sealed class SyncedModSettings
         finally
         {
             // Always, as the window wrote the fields without Install knowing. Nothing else reads a window's own copy.
-            if (!_shared)
+            if (!_shared || ReferenceEquals(_windowSettings, _settings))
             {
-                WriteFields(_installed);
+                WriteFields(_installed ?? _shown);
                 FieldsChanged();
             }
         }

@@ -44,6 +44,7 @@ internal static partial class Suites
         VpeMorePlantsSuite.Definition,
         VaeEndangeredSuite.Definition,
         RunAndGunSuite.Definition,
+        AlphaAnimalsSuite.Definition,
         DeepStorageSuite.Definition,
         Insectoids2Suite.Definition,
         TheGeneratorSuite.Definition,

@@ -1,4 +1,7 @@
-﻿using System.Reflection;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using Multiplayer.API;
 using Verse;
@@ -41,6 +44,58 @@ namespace Multiplayer.Compat
             }
 
             #endregion
+
+            ShareWorldSettings(mod);
+        }
+
+        private static void ShareWorldSettings(ModContentPack mod)
+        {
+            var events = AccessTools.TypeByName("AlphaBehavioursAndEvents.AlphaAnimalsEvents_Mod");
+            var animals = AccessTools.TypeByName("AlphaBehavioursAndEvents.AlphaAnimals_Mod");
+            var general = AccessTools.StaticFieldRefAccess<object>(AccessTools.DeclaredField(events, "settings"));
+            var spawns = AccessTools.StaticFieldRefAccess<object>(AccessTools.DeclaredField(animals, "settings"));
+
+            // The alternate graphics option is personal. Events and wild animals affect the whole world.
+            var settings = new List<SyncedModSettings.Setting>();
+            foreach (var field in AccessTools.GetDeclaredFields(general().GetType())
+                .Where(f => !f.IsStatic && f.FieldType == typeof(bool) && f.Name.StartsWith("flag", StringComparison.Ordinal)))
+            {
+                var value = AccessTools.FieldRefAccess<object, bool>(field);
+                settings.Add(new SyncedModSettings.Setting<bool>(field.Name, () => ref value(general())));
+            }
+
+            const string rate = "alphaAnimalSpawnMultiplier", vanilla = "flagVanillaAnimals";
+            var multiplier = AccessTools.FieldRefAccess<float>(general().GetType(), rate);
+            var allowVanilla = AccessTools.FieldRefAccess<bool>(spawns().GetType(), vanilla);
+            var states = AccessTools.FieldRefAccess<Dictionary<string, bool>>(spawns().GetType(), "pawnSpawnStates");
+            settings.Add(new SyncedModSettings.Setting<float>(rate, () => ref multiplier(general()), valid: v => v >= 0.1f && v <= 5f));
+            settings.Add(new SyncedModSettings.Setting<bool>(vanilla, () => ref allowVanilla(spawns())));
+            settings.Add(new DisabledAnimals(() => ref states(spawns())));
+            SyncedModSettings.RegisterShared(mod, events, settings.ToArray(), null, null, null).AddWindow(animals);
+        }
+
+        // Opening Spawn Toggles adds false entries for every available species. Only true entries block spawns.
+        private sealed class DisabledAnimals(AccessTools.FieldRef<Dictionary<string, bool>> field)
+            : SyncedModSettings.Setting("pawnSpawnStates")
+        {
+            public override object Read() =>
+                (field() ?? []).Where(p => p.Value).Select(p => p.Key).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+
+            public override void Write(object value) => field() = ((string[])value).ToDictionary(n => n, _ => true);
+
+            public override bool Holds(object value) => ((string[])Read()).SequenceEqual((string[])value);
+
+            // Keep the empty list distinct from a missing save value. Def names cannot contain commas.
+            public override string ToText(object value) => "+" + string.Join(",", (string[])value);
+
+            public override bool TryParse(string text, out object value)
+            {
+                value = null;
+                if (string.IsNullOrEmpty(text) || text[0] != '+')
+                    return false;
+                value = text.Substring(1).Split(',', StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
+                return true;
+            }
         }
 
         private static void LatePatch()
