@@ -39,7 +39,7 @@ public static partial class Actions
         };
         StateGroups["rag_settings"] = _ => RagSettings();
         SettingsWindows["RunAndGun"] = _ => RagSettingsWindow();
-        StopConditions["moving shot"] = _ =>
+        ExactConditions["moving shot"] = _ =>
         {
             var pawn = Gunner;
             var start = pawn.Position;

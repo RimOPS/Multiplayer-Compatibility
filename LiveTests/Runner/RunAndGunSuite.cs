@@ -24,7 +24,8 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
         new("RAG01", "Client changes firing mode and keeps it after rejoining", ToggleAsync),
         new("RAG02", "Client orders a move past a stationary enemy", ShootAsync),
         new("RAG04", "Client raises the movement penalty in HugsLib's settings window; a move while firing stays the same for both", PenaltyAsync) { NeedsWindow = true },
-        new("RAG05", "Client forbids the gunner's weapon in the window; firing goes off for both, also after a rejoin", ForbidAsync) { NeedsWindow = true },
+        new("RAG05", "Client forbids the gunner's weapon in the window; firing goes off for both, also after a rejoin",
+            () => WithOrdinaryPauseAsync(ForbidAsync)) { NeedsWindow = true },
         new("RAG06", "Client resets all settings in the window; both have the defaults and the gunner may fire again", ResetAsync) { NeedsWindow = true },
         new("RAG03", "Panic re-enables firing with the shared game random stream", PanicAsync),
         new("RAG07", "Client leaves after a change: its settings and its file are its own again, and the game's return as it rejoins", OwnSettingsAsync) { NeedsWindow = true },
@@ -77,8 +78,8 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
     {
         var before = State((await Check(true))[0]);
         await client.RequestAsync("rag move", "moving", new JsonObject(), ct);
-        // At Ultrafast the pause can land several shots later. Keep the first cooldown in view.
-        await RunUntilStoppedAsync("moving shot", new JsonObject { ["clock"] = "map", ["within"] = 600 }, "Fast");
+        // The stop comes at most 14 ticks after the shot, and the revolver's cooldown, in which it still aims, lasts 96.
+        await RunAndStopAsync("moving shot", new JsonObject { ["within"] = 600 });
         var pair = await Check(true);
         var after = State(pair[0]);
         if ((double)after["shots"]! <= (double)before["shots"]! ||
@@ -103,7 +104,7 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
         var used = await UseWindowAsync(Enumerable.Repeat("movementPenaltyLight +", 30).ToArray());
         var settings = await CheckSettings(s => (int)s["lightPenalty"]! == 40);
         await client.RequestAsync("rag move", "moving", new JsonObject(), ct);
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["clock"] = "map", ["count"] = 200 });
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 200 });
         var pair = await Check(true);
         var after = State(pair[0]);
         if ((double)after["shots"]! <= (double)before["shots"]! || (int)after["x"]! <= (int)before["x"]!)
@@ -118,7 +119,7 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
         var used = await UseWindowAsync("button Forbid weapons", "icon " + Revolver);
         var settings = await CheckSettings(s => Forbids(s, Revolver));
         // The mod looks every 250 ticks.
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["clock"] = "map", ["count"] = 260 });
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 260 });
         var off = await Check(false);
         var join = await WarmJoinAsync();
         return new JsonArray(used, Arr(settings), Arr(off), join, Arr(await CheckSettings(s => Forbids(s, Revolver))));
@@ -143,7 +144,7 @@ internal sealed class RunAndGunSuite(Peer hostPeer, Peer clientPeer, Cancellatio
         }
 
         await Check(true);
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["clock"] = "map", ["count"] = 260 });
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 260 });
         return new JsonArray(used, Arr(settings), Arr(await Check(true)));
     }
 
