@@ -50,8 +50,8 @@ public static partial class Actions
     private static int _hudDraw;
     private static readonly HashSet<string> _hudDrawn = [];
 
-    // The timer at which each command that this player sent since the last click runs.
-    private static readonly List<int> _hudCommands = [];
+    // The timer at which the last command that this player sent since the last click runs.
+    private static int? _hudCommand;
 
     private static void RegisterRimHud()
     {
@@ -66,7 +66,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(HudKill));
         StateGroups["hud_pawns"] = names => Names(names).ToDictionary(n => n, n => HudPawnSettings(NamedPawn(n)));
         StateGroups["hud_needs"] = names => Names(names).ToDictionary(n => n, n => HudPawnNeeds(NamedPawn(n)));
-        StateGroups["hud_commands"] = _ => _hudCommands.ToArray();
+        StateGroups["hud_command"] = _ => _hudCommand;
         StateGroups["hud_draws"] = _ => _hudDraw;
 
         var starts = new HarmonyMethod(typeof(Actions), nameof(HudWidgetStarts));
@@ -316,7 +316,7 @@ public static partial class Actions
             _hudMenu = null;
         }
 
-        _hudCommands.Clear();
+        _hudCommand = null;
         _hudDrawn.Clear();
         _hudClicked = false;
         _hudFramesLeft = HudFrames;
@@ -442,7 +442,7 @@ public static partial class Actions
     {
         if ((cmd.type == CommandType.Sync) && cmd.IsIssuedBySelf())
         {
-            _hudCommands.Add(cmd.ticks);
+            _hudCommand = Math.Max(_hudCommand ?? cmd.ticks, cmd.ticks);
         }
     }
 }

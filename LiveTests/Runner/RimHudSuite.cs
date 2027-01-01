@@ -79,7 +79,8 @@ internal sealed class RimHudSuite : CompatSuite
                 () => ChangeAllAsync(Worker, Medical, Response)),
             Case("RH03", "Client changes a pet's area and medical care, and a prisoner's food policy and medical care", OthersAsync),
             Case("RH04", "Client changes the same settings as in RH01 in RimHUD's floating window, while the host's is docked", FloatingAsync),
-            Case("RH05", "Client changes the settings while the game runs, plays on for an hour and rejoins; they stay equal", WhileRunningAsync),
+            Case("RH05", "Client changes the settings while the game runs, plays on for an hour and rejoins; they stay equal",
+                () => WithOrdinaryPauseAsync(WhileRunningAsync)),
             Case("RH06", $"Client looks at a colonist, a pet and a prisoner for {WatchHours} hours each while the colony runs; no desync",
                 WatchAsync),
             Case("RH07", "Host deletes an outfit and a food policy that the client's open menu lists; the colonist keeps their own",
@@ -142,7 +143,7 @@ internal sealed class RimHudSuite : CompatSuite
         }
 
         await WaitSettingsAsync(expected, evidence);
-        await RunHoursAsync(1);
+        evidence["ran"] = await RunHoursAsync(1);
         await WaitSettingsAsync(expected, evidence);
         evidence["join"] = await WarmJoinAsync();
         await WaitSettingsAsync(expected, evidence);
@@ -156,7 +157,7 @@ internal sealed class RimHudSuite : CompatSuite
         foreach (var pawn in new[] { Worker, Pet, Inmate })
         {
             var before = (int)(await client.RequestAsync("hud watch", "hud_watched", new JsonObject { ["pawn"] = pawn }, ct))["draws"]!;
-            await RunHoursAsync(WatchHours);
+            evidence[pawn + " ran"] = await RunHoursAsync(WatchHours);
             var request = new JsonObject { ["hud_needs"] = new JsonArray(Worker, Pet, Inmate) };
             evidence[pawn] = Arr(await WaitState(request));
             var state = await client.RequestAsync("state", "state", new JsonObject { ["hud_draws"] = true }, ct);
@@ -284,10 +285,22 @@ internal sealed class RimHudSuite : CompatSuite
         await peer.RequestAsync("hud settings", "hud_settings", new JsonObject { ["docked"] = docked }, ct);
     }
 
-    private async Task RunHoursAsync(int hours)
+    // Returns how many ticks the first map ran in each game.
+    private async Task<JsonObject> RunHoursAsync(int hours)
     {
-        var start = (int)(await host.SnapshotAsync(ct))["game_tick"]!;
-        await RunPairUntil(p => p.All(v => (int)v["game_tick"]! >= start + (hours * HourTicks)), timeoutSeconds: 300, speed: "Ultrafast");
+        var before = await Both(p => p.SnapshotAsync(ct));
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = hours * HourTicks }, "Ultrafast");
+        var after = await Both(p => p.SnapshotAsync(ct));
+        return new JsonObject
+        {
+            [host.Role] = FirstMapTicks(after[0]) - FirstMapTicks(before[0]),
+            [client.Role] = FirstMapTicks(after[1]) - FirstMapTicks(before[1]),
+        };
+    }
+
+    private static int FirstMapTicks(JsonObject snapshot)
+    {
+        return (int)snapshot["maps"]![0]!["ticks"]!;
     }
 
     // Makes the changes one after the other, and checks all of the pawns' settings after each. Returns the last.
@@ -370,11 +383,10 @@ internal sealed class RimHudSuite : CompatSuite
         var looks = new Looks();
         while (true)
         {
-            var state = await client.RequestAsync("state", "state", new JsonObject { ["hud_commands"] = true }, ct);
-            var timers = state["hud_commands"]!.AsArray().Select(t => (int)t!).ToList();
-            if (timers.Count > 0)
+            var state = await client.RequestAsync("state", "state", new JsonObject { ["hud_command"] = true }, ct);
+            if ((int?)state["hud_command"] is { } timer)
             {
-                await WaitPair(p => p.All(v => (int)v["timer"]! > timers.Max()));
+                await WaitPair(p => p.All(v => (int)v["timer"]! > timer));
                 return;
             }
 
