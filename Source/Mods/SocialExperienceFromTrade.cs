@@ -12,7 +12,8 @@ internal class SocialExperienceFromTrade
     public SocialExperienceFromTrade(ModContentPack mod)
     {
         // A deal gives its negotiator experience by these, from each player's own settings. NotifyPlayer, a message on
-        // the player's own screen, stays theirs; nothing reads GlobalMultiplier.
+        // the player's own screen, stays theirs. GlobalMultiplier is only what the mod gives the buying and selling ones
+        // when it loads a settings file without them.
         var settings = AccessTools.TypeByName("SocialEXPFromTrade.Settings");
         SyncedModSettings.Register(mod, AccessTools.TypeByName("SocialEXPFromTrade.SocialEXPFromTrade"),
         [
