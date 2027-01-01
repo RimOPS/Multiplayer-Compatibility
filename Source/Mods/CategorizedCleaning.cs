@@ -15,7 +15,7 @@ namespace Multiplayer.Compat;
 [MpCompatFor("PeteTimesSix.CategorizedCleaning.Combo")]
 internal class CategorizedCleaning
 {
-    private static readonly string[] WorkGivers =
+    private static readonly string[] _workGivers =
     [
         "PeteTimesSix.CategorizedCleaning.WorkGiver_CleanFilth_Sterile",
         "PeteTimesSix.CategorizedCleaning.WorkGiver_CleanFilth_Indoors",
@@ -24,7 +24,7 @@ internal class CategorizedCleaning
 
     public CategorizedCleaning(ModContentPack mod)
     {
-        foreach (var workGiver in WorkGivers)
+        foreach (var workGiver in _workGivers)
         {
             var type = AccessTools.TypeByName(workGiver);
             MpCompat.harmony.Patch(AccessTools.DeclaredMethod(type, "ShouldSkip"),

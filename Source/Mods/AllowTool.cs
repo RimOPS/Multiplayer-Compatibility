@@ -294,8 +294,14 @@ namespace Multiplayer.Compat
         // The mod looks up the world's settings once the game is being played. A pawn can start to wait before that, as the
         // map finishes loading, when it can no longer get where it was going; the wait reads the settings for the party hunt.
         // A player who joins has none yet, so the wait fails for them, while the others still have the ones from before.
+        // The mod still looks them up by itself after that, and finds the same ones.
         private static void SetWorldSettings()
         {
+            if (!MP.IsInMultiplayer)
+            {
+                return;
+            }
+
             _controllerWorldSettingsSetter.Invoke(_controllerGetter.Invoke(null, []), [Find.World.GetComponent(_worldSettingsType)]);
         }
 
