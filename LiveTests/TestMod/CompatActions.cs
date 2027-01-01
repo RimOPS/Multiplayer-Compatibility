@@ -49,6 +49,9 @@ public static partial class Actions
         RegisterBrewing();
         RegisterMorePlants();
         RegisterEndangered();
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(SpawnAerofleet));
+        StateGroups["aerofleet"] = _ => AerofleetState();
+        StateGroups["alphaOptions"] = _ => AlphaOptions();
         RegisterBarriers();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
