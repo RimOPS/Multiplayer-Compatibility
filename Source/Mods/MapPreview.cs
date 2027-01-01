@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Threading;
 using HarmonyLib;
 using Multiplayer.API;
@@ -31,10 +34,10 @@ internal class MapPreview
     private static FastInvokeHandler _requestTile;
     private static FastInvokeHandler _requestSeed;
 
-    // The window's seeds, and the one that the tile had when it opened.
+    // The reroll window's seeds, the one that it writes when it closes, and whether the player confirmed that one.
     private static AccessTools.FieldRef<object, object> _windowSeeds;
-    private static AccessTools.FieldRef<object, int> _windowSeed;
-    private static int _seedAtOpen;
+    private static FieldInfo _windowSeed;
+    private static bool _confirmed;
 
     public MapPreview(ModContentPack mod)
     {
@@ -81,9 +84,11 @@ internal class MapPreview
 
         var window = AccessTools.TypeByName("MapPreview.MapSeedRerollWindow");
         _windowSeeds = AccessTools.FieldRefAccess<object, object>(AccessTools.DeclaredField(window, "_data"));
-        _windowSeed = AccessTools.FieldRefAccess<object, int>(AccessTools.DeclaredField(window, "_actSeed"));
+        _windowSeed = AccessTools.DeclaredField(window, "_actSeed");
         MpCompat.harmony.Patch(AccessTools.DeclaredMethod(window, nameof(Window.PreOpen)),
             postfix: new HarmonyMethod(typeof(MapPreview), nameof(PostOpenWindow)));
+        MpCompat.harmony.Patch(AccessTools.DeclaredMethod(window, nameof(Window.DoWindowContents)),
+            transpiler: new HarmonyMethod(typeof(MapPreview), nameof(NoteConfirmation)));
         MpCompat.harmony.Patch(AccessTools.DeclaredMethod(window, nameof(Window.PreClose)),
             prefix: new HarmonyMethod(typeof(MapPreview), nameof(PreCloseWindow)));
     }
@@ -170,16 +175,42 @@ internal class MapPreview
         return false;
     }
 
-    private static void PostOpenWindow(object __instance)
+    private static void PostOpenWindow()
     {
-        _seedAtOpen = _windowSeed(__instance);
+        _confirmed = false;
+    }
+
+    // While it draws, the window sets its seed only for a click on a preview's confirm button, and then closes. The seed
+    // alone does not tell: the first preview has the one that the tile had when the window opened.
+    private static IEnumerable<CodeInstruction> NoteConfirmation(IEnumerable<CodeInstruction> instr)
+    {
+        var patched = false;
+        foreach (var ci in instr)
+        {
+            yield return ci;
+            if (ci.StoresField(_windowSeed))
+            {
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.DeclaredMethod(typeof(MapPreview), nameof(Confirm)));
+                patched = true;
+            }
+        }
+
+        if (!patched)
+        {
+            throw new Exception("Failed patching Map Preview: MapSeedRerollWindow.DoWindowContents");
+        }
+    }
+
+    private static void Confirm()
+    {
+        _confirmed = true;
     }
 
     // The window writes its seed when it closes, also when the player chose none. Another player may have changed the
     // tile's seed meanwhile.
     private static void PreCloseWindow(object __instance)
     {
-        if (MP.IsInMultiplayer && (_windowSeed(__instance) == _seedAtOpen))
+        if (MP.IsInMultiplayer && !_confirmed)
         {
             _windowSeeds(__instance) = null;
         }
