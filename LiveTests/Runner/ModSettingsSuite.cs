@@ -468,11 +468,12 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         await SetColonySettingsAsync(new JsonObject { ["filthTweakEnabled"] = "True" }, RealisticRooms);
         await WaitSettingAsync(RealisticRooms, "filthTweakEnabled", "True");
-        // SET05a's log lies next to the bed, with a colonist still destroying it: once it is gone, the room is prettier.
+        // Other cases' things in the room, near the map's centre, change its beauty as the game runs: SET05a's log is gone
+        // once its colonist has destroyed it, and a colonist who walks about drops trash now and then.
         await host.RequestAsync("destroy", "destroyed", new JsonObject
         {
-            ["names"] = new JsonArray("set02d looker", "set05a log"), ["if_present"] = true,
-            ["defs"] = new JsonArray("Filth_Dirt"),
+            ["names"] = new JsonArray("set02d looker", "set05a log", "set05a destroyer", "set01f veteran", "set01f recruit"),
+            ["if_present"] = true, ["defs"] = new JsonArray("Filth_Dirt", "Filth_Trash"),
         }, ct);
         // No work, so they do not clean.
         await host.RequestAsync("colonist", "spawned", new JsonObject
@@ -482,6 +483,10 @@ internal sealed partial class ModSettingsSuite : CompatSuite
         await host.RequestAsync("dirt", "dirt", new JsonObject { ["in"] = Bed, ["count"] = DirtyCells }, ct);
         // The looker came after the earlier dirt went, so with both there the dirt is this case's.
         await WaitInspect(i => Spawned(i, looker) && Count(i, "counts", "Filth_Dirt") == DirtyCells, ["Filth_Dirt"]);
+        // Stands still, so drops nothing either.
+        await client.RequestAsync("draft", "draft", new JsonObject { ["pawn"] = looker, ["drafted"] = true }, ct);
+        await WaitPeersAsync(null, [(looker, "drafter.Drafted")],
+            r => (string?)r["reads"]?[looker + ":drafter.Drafted"] == "True");
         return looker;
     }
 
