@@ -38,6 +38,7 @@ internal static partial class Suites
         RpgStyleInventorySuite.Definition,
         CommonSenseRpgInventorySuite.Definition,
         VanillaSocialInteractionsSuite.Definition,
+        VanillaTemperatureExpandedSuite.Definition,
         QualityBuilderSuite.Definition,
         VfeSettlersSuite.Definition,
         VfePiratesSuite.Definition,

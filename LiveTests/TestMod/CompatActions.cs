@@ -37,6 +37,7 @@ public static partial class Actions
         RegisterFarming();
         StateGroups["mushrooms"] = MushroomZones;
         RegisterPower();
+        RegisterTemperature();
         RegisterTraits();
         RegisterMinimap();
         RegisterLandforms();
