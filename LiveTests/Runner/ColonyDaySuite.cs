@@ -127,6 +127,8 @@ internal sealed class ColonyDaySuite : CompatSuite
     private async Task<JsonNode> HaulAsync()
     {
         var evidence = new JsonObject { ["scene"] = await SceneAsync("haul and clean") };
+        var dirt = evidence["scene"]!["dirt"]!.AsArray().Select(id => $"{(int)id!} ").ToArray();
+        Expect(dirt.Length == 12, $"Expected 12 original dirt targets, found {dirt.Length}", evidence);
         // The cleaner starts when the dirt may be cleaned; the hauler once the client allows the stacks.
         await RunTicksAsync(DirtSettles);
         foreach (var item in new[] { "cd far knife", "cd near knife", "cd steel" })
@@ -143,7 +145,13 @@ internal sealed class ColonyDaySuite : CompatSuite
             checkpoints.Add((JsonNode)await CheckpointAsync(HaulState()));
         }
 
-        await RunUntilNotedAsync(new JsonObject { ["cleaned"] = 12, ["stored"] = 3 }, within: 6000);
+        var required = new JsonObject { ["stored"] = 3 };
+        foreach (var target in dirt)
+        {
+            required[$"cleaned: {target}"] = 1;
+        }
+
+        await RunUntilNotedAsync(required, within: 6000);
         var done = await CheckpointAsync(HaulState());
         evidence["done"] = done;
         var held = done["haul_log"]!.AsArray().Where(n => (string?)n!["what"] == "picked up").Select(n => (int)n!["held"]!).DefaultIfEmpty().Max();
@@ -152,7 +160,8 @@ internal sealed class ColonyDaySuite : CompatSuite
         // The cells of the scene: the kitchen is 10 cells east of the map's centre, the bedroom 6 west, both north of it.
         var kitchen = Cell(evidence["scene"]!, "cd stove");
         var bedroom = Cell(evidence["scene"]!, "cd bed");
-        var order = Notes(done, "cleaned").Select(n => Near(n, kitchen) ? "kitchen" : Near(n, bedroom) ? "bedroom" : "outdoors").ToList();
+        var order = Notes(done, "cleaned").Where(n => dirt.Any(id => n.StartsWith(id, StringComparison.Ordinal)))
+            .Select(n => Near(n, kitchen) ? "kitchen" : Near(n, bedroom) ? "bedroom" : "outdoors").ToList();
         var wanted = new[] { "kitchen", "bedroom", "outdoors" }.SelectMany(r => Enumerable.Repeat(r, 4));
         Expect(order.SequenceEqual(wanted), $"The cleaner did not go by Categorized Cleaning's order: {Listed(order)}", evidence);
         return evidence;
@@ -294,8 +303,29 @@ internal sealed class ColonyDaySuite : CompatSuite
 
         var wanted = restored.DeepClone().AsArray();
         wanted[0]!["repeatCount"] = 9;
-        await BothRanOrdersAsync();
-        var edited = await CheckpointAsync(new JsonObject { ["day_bills"] = At(bench) });
+        // Multiplayer may still be buffering the edit when a later client command arrives.
+        var id = (string)wanted[0]!["load_id"]!;
+        var state = new JsonObject { ["day_bills"] = At(bench) };
+        int? Count(JsonNode snapshot)
+        {
+            return (int?)snapshot["day_bills"]?.AsArray().FirstOrDefault(b => (string?)b!["load_id"] == id)?["repeatCount"];
+        }
+
+        try
+        {
+            await WaitPeersAsync(state, [], peer => Count(peer["state"]!) == 9);
+        }
+        catch (CaseFailure e)
+        {
+            var hostBills = await host.RequestAsync("state", "state", state, ct);
+            var clientBills = await client.RequestAsync("state", "state", state, ct);
+            evidence["host"] = hostBills.DeepClone();
+            evidence["client"] = clientBills.DeepClone();
+            throw new CaseFailure($"Expected {id} repeatCount 9, host {Count(hostBills)?.ToString() ?? "missing"}, "
+                + $"client {Count(clientBills)?.ToString() ?? "missing"}. {e.Message}", evidence);
+        }
+
+        var edited = await CheckpointAsync(state);
         evidence["edited"] = edited;
         Expect(JsonNode.DeepEquals(edited["day_bills"], wanted), "The restored bill the client set to 9 is not so on both peers: "
             + edited["day_bills"]!.ToJsonString(), evidence);
@@ -351,7 +381,7 @@ internal sealed class ColonyDaySuite : CompatSuite
         return evidence;
     }
 
-    // A raider with a club runs at the fighter until it is down, while one peer looks at the other map. It is then removed: it
+    // A raider with a club fights at close range while one peer looks at the other map. It is then removed: it
     // could still get up, or die, during the next raid.
     private async Task<JsonNode> RaidAsync(string raider, Peer away)
     {

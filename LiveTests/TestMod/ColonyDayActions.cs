@@ -129,7 +129,7 @@ public static partial class Actions
     {
         if (__instance.Destroyed)
         {
-            Note("cleaned", $"{ThingName(__instance)} at {__instance.Position}");
+            Note("cleaned", $"{__instance.thingIDNumber} {ThingName(__instance)} at {__instance.Position}");
         }
     }
 
@@ -309,6 +309,11 @@ public static partial class Actions
         Emit("day_scene", new
         {
             scene, tick = Find.TickManager.TicksGame,
+            dirt = scene == "haul and clean"
+                ? map.listerThings.ThingsOfDef(ThingDef.Named("Filth_Dirt"))
+                    .Where(t => CellRect.CenteredOn(map.Center, DayGround).Contains(t.Position))
+                    .Select(t => t.thingIDNumber).OrderBy(id => id).ToArray()
+                : null,
             cells = Named.ids.Where(p => p.Key.StartsWith(DayPrefix, StringComparison.Ordinal) && (ById(p.Value) is { Spawned: true }))
                 .OrderBy(p => p.Key).ToDictionary(p => p.Key, p => new[] { ById(p.Value).Position.x, ById(p.Value).Position.z }),
         });
@@ -518,9 +523,9 @@ public static partial class Actions
         }
 
         Cast(map, "cleaner", -6, 7, "Cleaning");
-        Cast(map, "hauler", 0, 0, "Hauling");
+        var hauler = Cast(map, "hauler", 0, 0, "Hauling");
         // Drafts the cleaner too, whom the client then undrafts.
-        HaulLayout(DayPrefix + "hauler", @"[
+        HaulLayout(hauler, @"[
             {""name"": ""cd far knife"", ""def"": ""MeleeWeapon_Knife"", ""dx"": -12, ""dz"": 1},
             {""name"": ""cd near knife"", ""def"": ""MeleeWeapon_Knife"", ""dx"": -8, ""dz"": -1},
             {""name"": ""cd steel"", ""def"": ""Steel"", ""count"": 10, ""dx"": -10, ""dz"": 0}]");
@@ -599,7 +604,7 @@ public static partial class Actions
     {
         var fighter = CastArmed(map, "fighter", 0, 0, "Gun_Autopistol", violent: true);
         // Simple Sidearms gives a colonist the kind of weapon they have more passion for, and the knife when someone is next to
-        // them. A poor shot, so that the raider gets there.
+        // them. Start each fight at melee range so even a lethal first shot cannot skip the switch.
         var shooting = fighter.skills.GetSkill(SkillDefOf.Shooting);
         shooting.passion = Passion.Major;
         shooting.Level = 0;
@@ -767,24 +772,23 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Brings "name", a hostile human with a club and no other gear, who attacks the colony, on every peer, "distance"
-    /// cells east of the first map's centre. The raider fights badly, and the colonist "against" is healed first, so that luck
-    /// does not decide who wins.
+    /// Spawns a hostile club wielder next to the healed fighter on both peers.
     /// </summary>
     [DebugAction(Category, "Live: day raider", allowedGameStates = AllowedGameStates.Playing)]
     public static void DayRaiderRequest()
     {
         var request = Request();
-        DayRaider(Str(request, "name"), Str(request, "against"), Int(request, "distance", 16));
+        DayRaider(Str(request, "name"), Str(request, "against"));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void DayRaider(string name, string against, int distance)
+    public static void DayRaider(string name, string against)
     {
         RequireSynchronized("A raider must come on every peer");
         Require((name != null) && !Named.ids.ContainsKey(name), $"{name ?? "A raider without a name"} already exists");
-        PatientNamed(against).health.RemoveAllHediffs();
-        var map = Find.Maps[0];
+        var fighter = PatientNamed(against);
+        fighter.health.RemoveAllHediffs();
+        var map = fighter.Map;
         var faction = Find.FactionManager.AllFactionsListForReading
             .Where(f => f.def.humanlikeFaction && !f.Hidden && !f.defeated && f.HostileTo(Faction.OfPlayer))
             .OrderBy(f => f.loadID).FirstOrDefault();
@@ -797,7 +801,7 @@ public static partial class Actions
         raider.apparel.DestroyAll();
         raider.inventory.DestroyAll();
         raider.equipment.AddEquipment((ThingWithComps)ThingMaker.MakeThing(ThingDef.Named("MeleeWeapon_Club"), ThingDefOf.WoodLog));
-        GenSpawn.Spawn(raider, map.Center + new IntVec3(distance, 0, 0), map);
+        GenSpawn.Spawn(raider, fighter.Position + IntVec3.East, map);
         Named.ids[name] = raider.thingIDNumber;
         LordMaker.MakeNewLord(faction, new LordJob_AssaultColony(faction, canKidnap: false, canTimeoutOrFlee: false, canSteal: false), map, [raider]);
         Emit("day_raider", new { name, faction = faction.def.defName });
