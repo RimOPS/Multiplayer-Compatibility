@@ -146,8 +146,9 @@ namespace Multiplayer.Compat
                 if (Find.CurrentMap != null) 
                     Log.Message($"{(isAutoSaving ? "Autosaving" : "Refreshing cache")} at: {Find.TickManager?.TicksGame}");
 #endif
-                // Stop cache clearing when auto saving
-                if (isAutoSaving)
+                // DoAutosave serializes the world and maps before calling the snapshot overload.
+                // Their FillComponents hooks must leave the host caches alone during that write too.
+                if (isAutoSaving || Scribe.mode == LoadSaveMode.Saving)
                     return false;
 
                 // Clear our custom caches
