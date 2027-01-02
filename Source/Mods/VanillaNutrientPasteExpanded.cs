@@ -1,4 +1,5 @@
-﻿using Verse;
+﻿using HarmonyLib;
+using Verse;
 
 namespace Multiplayer.Compat
 {
@@ -11,6 +12,15 @@ namespace Multiplayer.Compat
         public VanillaNutrientPasteExpanded(ModContentPack mod)
         {
             LongEventHandler.ExecuteWhenFinished(LatePatch);
+
+            // The bedside dripper reads this setting on each rare tick before drawing a meal.
+            const string threshold = "nutrientPasteDripperThreshold";
+            var settings = AccessTools.TypeByName("VNPE.NutrientPasteMod_Settings");
+            SyncedModSettings.Register(mod, AccessTools.TypeByName("VNPE.NutrientPasteMod"),
+            [
+                new SyncedModSettings.Setting<float>(threshold,
+                    AccessTools.StaticFieldRefAccess<float>(AccessTools.DeclaredField(settings, threshold))),
+            ]);
 
             // Drop 5/10/20 meals
             MpCompat.RegisterLambdaDelegate("VNPE.Building_NutrientPasteDispenser_GetGizmos", "Postfix", 0, 1, 2);

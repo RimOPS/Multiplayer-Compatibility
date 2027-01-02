@@ -47,6 +47,7 @@ public static partial class Actions
         RegisterMapPreview();
         RegisterProcessors();
         RegisterBrewing();
+        RegisterPaste();
         RegisterMorePlants();
         RegisterEndangered();
         RegisterBarriers();
