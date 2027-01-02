@@ -44,8 +44,8 @@ public static partial class Actions
     /// Runs the game at "speed" (Normal without one), pauses it as soon as "until" holds, one of
     /// <see cref="ExactConditions"/> with its own arguments, and then reports "run_stopped". Those are the conditions of
     /// the harness's exact pause too, which asks them after every tick, in both games: they only read, and only what is the
-    /// same for every player. With "within" it also pauses after that many ticks, and reports "late". "nothing" pauses at
-    /// once and forgets what an earlier request waited for.
+    /// same for every player. With "within" it also pauses after that many ticks of the first map, and reports "late".
+    /// "nothing" pauses at once and forgets what an earlier request waited for.
     /// </summary>
     [DebugAction(Category, "Live: run until", allowedGameStates = AllowedGameStates.Playing)]
     public static void RunUntil()
@@ -63,7 +63,7 @@ public static partial class Actions
         Require(stopReason != null && ExactConditions.ContainsKey(stopReason), $"Unknown thing to wait for: {stopReason}");
         Require(System.Enum.TryParse(Str(request, "speed") ?? nameof(TimeSpeed.Normal), out TimeSpeed speed) && speed != TimeSpeed.Paused,
             "\"speed\" is Normal, Fast, Superfast or Ultrafast");
-        stopWhen = ExactConditions[stopReason](request.Clone());
+        stopWhen = OnMapClock(() => ExactConditions[stopReason](request.Clone()));
         stopLimit = Int(request, "within", 0) is > 0 and var within ? MapTicks + within : int.MaxValue;
         SetSpeed(speed);
     }
@@ -77,7 +77,7 @@ public static partial class Actions
 
         // Forgotten first, so that a condition that throws does so once.
         stopWhen = null;
-        if (condition())
+        if (OnMapClock(condition))
         {
             StopNow();
         }
@@ -88,6 +88,21 @@ public static partial class Actions
         else
         {
             stopWhen = condition;
+        }
+    }
+
+    // Asks with the game's clock set to the first map's, as the exact pause does. Between ticks it is the world's, and with
+    // async time that runs on at full speed while a fight holds the map at Normal: "ticks" would be over too early.
+    private static T OnMapClock<T>(Func<T> ask)
+    {
+        var before = TimeSnapshot.GetAndSetFromMap(Find.Maps[0]);
+        try
+        {
+            return ask();
+        }
+        finally
+        {
+            before?.Set();
         }
     }
 
