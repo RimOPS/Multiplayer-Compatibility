@@ -1,4 +1,4 @@
-using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using LudeonTK;
@@ -16,8 +16,7 @@ public static partial class Actions
     {
         var field = AccessTools.Field(AccessTools.TypeByName("NuzzleMe.NuzzleCooldownManager"), "cooldowns");
         Require(field != null, "Nuzzle Me's cooldowns are not loaded");
-        var cooldowns = ((IDictionary)field.GetValue(null)).Cast<DictionaryEntry>()
-            .ToDictionary(e => e.Key.ToString(), e => (int)e.Value);
+        var cooldowns = ((Dictionary<int, int>)field.GetValue(null)).ToDictionary(e => e.Key.ToString(), e => e.Value);
         Emit("nuzzle_cooldowns", new { tick = Find.TickManager.TicksGame, cooldowns });
     }
 }

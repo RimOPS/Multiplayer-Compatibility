@@ -78,5 +78,7 @@ internal static partial class Suites
         TradeSuite.Definition,
         // A player's whole mod list rather than one mod.
         DefaultModsSuite.Definition,
+        // The same list through a colony day, with orders from the client (RIMW-39).
+        ColonyDaySuite.Definition,
     ]);
 }

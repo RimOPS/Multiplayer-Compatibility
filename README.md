@@ -34,6 +34,7 @@ Blueprints | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/
 Butcher Spoiling First | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=3603496749)
 Caravan Mood Buff | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=2680751877)
 Cash Register | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=2506046833) [![url][repo]](https://github.com/OrionFive/CashRegister)
+Categorized Cleaning - Combo | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=3521792891)
 Choice Of Psycasts | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=2293460251) 
 Cleaning Area | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=870089952) 
 Clean Pathfinding 2 | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=2603765747) [![url][repo]](https://github.com/Owlchemist/clean-pathfinding)
