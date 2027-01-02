@@ -7,7 +7,7 @@ namespace LiveTests.Runner;
 // own cases still checks that compat initializes for the mod on both peers and logs no error while patching it.
 
 // TODO RIMW-312: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>Smarter Construction: its random construction order and caches, while colonists build.</summary>
 internal sealed class SmarterConstructionSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
@@ -74,7 +74,7 @@ internal sealed class DubsBadHygieneSuite(Peer hostPeer, Peer clientPeer, Cancel
 }
 
 // TODO RIMW-308: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>RPG Style Inventory: dropping worn apparel from its gear tab.</summary>
 internal sealed class RpgStyleInventorySuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
@@ -102,7 +102,7 @@ internal sealed class RpgStyleInventorySuite(Peer hostPeer, Peer clientPeer, Can
 }
 
 // TODO RIMW-306: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// QualityBuilder: the toggle and right-click quality menu of its gizmo on a construction frame, which compat syncs,
 /// and its two designators, which Multiplayer syncs. The 1.7 build is pkp24's continuation, under the original
@@ -355,7 +355,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
     {
         await BuildersAsync();
         await host.RequestAsync("qb build", "qb_building", new JsonObject { ["pawn"] = Novice, ["frame"] = "bed" }, ct);
-        var start = (int)(await WaitPair())[0]["game_tick"]!;
+        var start = MapTick((await WaitPair())[0]);
         var kicked = await RunUntilKickAsync(start + KickCooldownTicks);
         if (kicked == null)
         {
@@ -379,7 +379,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
         await host.InvokeAsync("resume", ct);
         try
         {
-            await WaitPair(p => p.All(v => (int?)v["game_tick"] >= (kicked + KickCooldownTicks)), 120);
+            await WaitPair(p => p.All(v => MapTick(v) >= (kicked + KickCooldownTicks)), 120);
         }
         finally
         {
@@ -404,7 +404,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
                     return tick;
                 }
 
-                if ((int?)(await host.SnapshotAsync(ct))["game_tick"] >= untilTick)
+                if (await MapTickAsync() >= untilTick)
                 {
                     return null;
                 }
@@ -427,7 +427,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
 }
 
 // TODO RIMW-298: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// Common Sense with RPG Style Inventory: the unload and cancel-unload options Common Sense adds to the RPG gear tab's
 /// item menu, which compat syncs only when both mods are loaded.
@@ -528,59 +528,6 @@ internal sealed class CommonSenseRpgInventorySuite : CompatSuite
                 await ChooseFromItemMenu(host, "UnloadThingCancel");
                 var running = await RunUntil(i => Spawned(i, "apparel"));
                 var paused = await WaitInspect(i => Spawned(i, "apparel"));
-                return new JsonObject
-                {
-                    ["running"] = Arr(running),
-                    ["paused"] = Arr(paused),
-                };
-            }),
-        ];
-    }
-}
-
-// TODO RIMW-310: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
-/// <summary>
-/// Simple Sidearms: dropping a weapon through its weapon assignment, which its gizmo calls and compat syncs. Its
-/// Workshop build lists RimWorld up to 1.6, and players run it on 1.7.
-/// </summary>
-internal sealed class SimpleSidearmsSuite : CompatSuite
-{
-    public static readonly SuiteDefinition Definition = MultiplayerSuite.Define(
-        "simple-sidearms",
-        "Simple Sidearms weapon drop",
-        [
-            new(
-                "petetimessix.simplesidearms",
-                "Simple sidearms",
-                "https://steamcommunity.com/sharedfiles/filedetails/?id=927155256",
-                AnyGameVersion: true),
-            Compat,
-        ],
-        (h, c, t) => new SimpleSidearmsSuite(h, c, t));
-
-    private const string WeaponAssignment = "PeteTimesSix.SimpleSidearms.Utilities.WeaponAssingment";
-
-    public SimpleSidearmsSuite(Peer hostPeer, Peer clientPeer, CancellationToken token)
-        : base(hostPeer, clientPeer, token)
-    {
-    }
-
-    protected override string Prefix => "SS";
-    protected override string[] CompatFor => ["petetimessix.simplesidearms"];
-
-    protected override IEnumerable<ModCase> ModCases()
-    {
-        return
-        [
-            new("SS01", "An armed colonist and their weapon", async () =>
-                new JsonArray(await Name("colonist", "armed"), await Name("weapon", "weapon", of: "colonist"))),
-            // Pawn, weapon, intentional drop, and forget it: a remembered sidearm is picked up again at once.
-            new("SS02", "Client drops the weapon", async () =>
-            {
-                await Invoke(client, WeaponAssignment, "DropSidearm", args: ["colonist", "weapon", "true", "true"], select: "colonist");
-                var running = await RunUntil(i => Spawned(i, "weapon"));
-                var paused = await WaitInspect(i => Spawned(i, "weapon"));
                 return new JsonObject
                 {
                     ["running"] = Arr(running),

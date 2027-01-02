@@ -108,8 +108,8 @@ internal sealed class TradeSuite : CompatSuite
         await LayOutAsync(new JsonObject { ["store"] = BoughtDefs(), ["drop_spot"] = "DropSpotTradeShip" });
         await SpawnPowered((CommsConsole, "CommsConsole"), (Beacon, "OrbitalTradeBeacon"));
         await PrepareTradeAsync(negotiator, Beacon);
-        await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = CommsConsole }, timeoutSeconds: WaitSeconds);
-        await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = Beacon }, timeoutSeconds: WaitSeconds);
+        await RunAndStopAsync("powered", new JsonObject { ["thing"] = CommsConsole }, timeoutSeconds: WaitSeconds);
+        await RunAndStopAsync("powered", new JsonObject { ["thing"] = Beacon }, timeoutSeconds: WaitSeconds);
         await BringTrader(client, trader, "Orbital_BulkGoods", stock: Bought);
         await OpenTradeAsync(client, negotiator, trader, CommsConsole);
 
@@ -246,6 +246,8 @@ internal sealed class TradeSuite : CompatSuite
         return evidence;
     }
 
+    // At Ultrafast: goods that landed or are stored stay there, as nobody else hauls. A gift's haul is ordered with the gift,
+    // and the way to the stockpile takes far longer than the 14 ticks that the games can stop late.
     private async Task RunUntilGoodsAsync(string until, JsonArray? defs, int ticks, int timeoutSeconds = WaitSeconds)
     {
         var with = new JsonObject { ["within"] = ticks };
@@ -254,7 +256,7 @@ internal sealed class TradeSuite : CompatSuite
             with["defs"] = defs;
         }
 
-        await RunUntilStoppedAsync(until, with, "Superfast", timeoutSeconds);
+        await RunAndStopAsync(until, with, timeoutSeconds: timeoutSeconds);
     }
 
     /// <summary>

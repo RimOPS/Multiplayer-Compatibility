@@ -8,4 +8,8 @@
   <!-- Geological Landforms -->
   <MpCompatGeologicalLandformsReset>Reset this game's landform and biome settings to their defaults, for all players?\n\nPersonal options and custom landforms stay as they are.</MpCompatGeologicalLandformsReset>
 
+  <!-- LWM's Deep Storage -->
+  <MpCompatDeepStorageFilterRefused>What a kind of storage takes cannot be changed in a multiplayer game.</MpCompatDeepStorageFilterRefused>
+  <MpCompatDeepStorageSwitchRefused>A kind of storage cannot be switched off or on in a multiplayer game.</MpCompatDeepStorageSwitchRefused>
+
 </LanguageData>

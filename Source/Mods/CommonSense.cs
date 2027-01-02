@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Linq;
 using HarmonyLib;
@@ -89,16 +89,16 @@ namespace Multiplayer.Compat
         private static void SyncSettings(ModContentPack mod)
         {
             var settings = AccessTools.TypeByName("CommonSense.Settings");
-            string[] flags =
-            [
+            var flags = new[]
+            {
                 "separate_meals", "odd_is_normal", "fulfill_outdoors", "clean_before_work", "clean_after_tending",
                 "calculate_full_path", "add_meal_ingredients", "hauling_over_bills", "drugs_use_potential_mood", "adv_cleaning",
                 "adv_haul_all_ings", "prefer_spoiling_ingredients", "prefer_spoiling_meals", "gui_manual_unload",
                 "put_back_to_inv", "pick_proper_amount", "fun_police", "skip_snow_clean", "give_sick_joy_drugs",
                 "social_relax_economy", "adv_cleaning_ingest", "mood_regen", "safe_wander", "polite_wander", "ingest_any_drugs",
                 "clean_gizmo", "meditation_economy", "adv_respect_capacity",
-            ];
-            string[] numbers = ["op_clean_num", "adv_clean_num", "doc_clean_num"];
+            };
+            var numbers = new[] { "op_clean_num", "adv_clean_num", "doc_clean_num" };
             SyncedModSettings.Register(mod, AccessTools.TypeByName("CommonSense.CommonSense"),
             [
                 .. flags.Select(name => Setting<bool>(settings, name)),

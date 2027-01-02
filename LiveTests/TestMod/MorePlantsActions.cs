@@ -38,7 +38,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PlacePeppers));
         StateGroups["zones"] = _ => MoreZonesState();
         StateGroups["site_plants"] = _ => SitePlantsState();
-        StopConditions["sown"] = request =>
+        ExactConditions["sown"] = request =>
         {
             var def = Str(request, "def");
             var count = Int(request, "count", 1);

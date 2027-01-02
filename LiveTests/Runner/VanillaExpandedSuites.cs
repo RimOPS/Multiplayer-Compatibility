@@ -6,8 +6,6 @@ namespace LiveTests.Runner;
 // Vanilla Expanded content mods, which run on Vanilla Expanded Framework. The framework's own suite is in
 // VanillaExpandedFrameworkSuite.cs.
 
-// TODO RIMW-322: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
 /// <summary>VFE Security: the deploy and submerge buttons of its concealed barrier, which compat syncs per building.</summary>
 internal sealed class VfeSecuritySuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
 {
@@ -17,48 +15,46 @@ internal sealed class VfeSecuritySuite(Peer hostPeer, Peer clientPeer, Cancellat
                 "https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded-Security"), Compat],
         (h, c, t) => new VfeSecuritySuite(h, c, t));
 
-    // The barrier's cooldown between transitions, from its def.
-    private const int CooldownTicks = 10 * 60;
-
     protected override string Prefix => "VFES";
     protected override string[] CompatFor => ["vanillaexpanded.vfesecurity"];
 
-    // Saved only when false.
-    private static bool Powered(XElement barrier) => Value(barrier, "powerOn") == null;
     private static bool Submerged(XElement barrier) => Value(barrier, "submerged") == "True";
 
-    // Ready for the next transition: powered and past the cooldown.
-    private Task<JsonObject[]> UntilReady() =>
-        RunUntil(i => Powered(Thing(i)) && (int)i["tick"]! - int.Parse(Value(Thing(i), "lastUsedTick") ?? "0") >= CooldownTicks);
+    // Ready for the next transition: powered, past the cooldown and not in one.
+    private async Task<JsonObject[]> UntilReadyAsync()
+    {
+        await RunAndStopAsync("barrier ready", new JsonObject { ["thing"] = "barrier" });
+        return await WaitThings();
+    }
 
-    private static XElement Thing(JsonObject inspected) => XElement.Parse((string)inspected["things"]!["barrier"]!["saved"]!);
+    private async Task<JsonObject[]> UntilSubmergedAsync(bool submerged)
+    {
+        await RunAndStopAsync("barrier submerged", new JsonObject { ["thing"] = "barrier", ["submerged"] = submerged });
+        return await WaitThings(t => Submerged(t["barrier"]) == submerged);
+    }
 
     protected override IEnumerable<ModCase> ModCases() =>
     [
         new("VFES01", "Concealed barrier with a charged battery", async () =>
-            new JsonObject { ["spawned"] = await SpawnPowered(("barrier", "VFES_ConcealedBarrier")), ["ready"] = Arr(await UntilReady()) }),
+            new JsonObject { ["spawned"] = await SpawnPowered(("barrier", "VFES_ConcealedBarrier")), ["ready"] = Arr(await UntilReadyAsync()) }),
         // The mod's own action transitions every selected barrier, and compat makes the synced call act on the one
         // pressed: without the sync, only the presser's barrier goes down.
         new("VFES02", "Client submerges it", async () =>
         {
             await PressLabel(client, "barrier", "VFES_Submerge");
-            var running = await RunUntilThings(t => Submerged(t["barrier"]));
-            var paused = await WaitThings(t => Submerged(t["barrier"]));
-            return new JsonObject { ["running"] = Arr(running), ["paused"] = Arr(paused) };
+            return Arr(await UntilSubmergedAsync(true));
         }),
         new("VFES03", "Host deploys it after the cooldown", async () =>
         {
-            await UntilReady();
+            await UntilReadyAsync();
             await PressLabel(host, "barrier", "VFES_Deploy");
-            var running = await RunUntilThings(t => !Submerged(t["barrier"]));
-            var paused = await WaitThings(t => !Submerged(t["barrier"]));
-            return new JsonObject { ["running"] = Arr(running), ["paused"] = Arr(paused) };
+            return Arr(await UntilSubmergedAsync(false));
         }),
         new("VFES04", "Save/reload keeps a submerged barrier", async () =>
         {
-            await UntilReady();
+            await UntilReadyAsync();
             await PressLabel(client, "barrier", "VFES_Submerge");
-            await RunUntilThings(t => Submerged(t["barrier"]));
+            await UntilSubmergedAsync(true);
             return await SaveReloadKeeps(("barrier", "submerged"), ("barrier", "lastUsedTick"));
         }),
     ];
@@ -97,7 +93,7 @@ internal sealed class VanillaFurnitureExpandedSuite(Peer hostPeer, Peer clientPe
 }
 
 // TODO RIMW-316: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// Vanilla Hair Expanded: the hairstyle window a colonist's job opens at a barber table on every peer. Compat syncs
 /// the choice, watched while the window draws, and the confirm and close.
@@ -152,7 +148,7 @@ internal sealed class VanillaHairExpandedSuite(Peer hostPeer, Peer clientPeer, C
 }
 
 // TODO RIMW-320: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// VFE Pirates: the warcasket customization window, which a colonist's entombing job opens on every peer. Compat sends
 /// colour changes made while it draws, and the accept.
@@ -305,7 +301,7 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
         var after = await FactoryAsync();
         RequireTime(before, after, 1.5);
 
-        await RunUntilStoppedAsync("factory finished", new JsonObject { ["within"] = Left(after) + 500 }, "Ultrafast");
+        await RunAndStopAsync("factory finished", new JsonObject { ["within"] = Left(after) + 500 }, "Ultrafast");
         var end = await FactoryAsync();
         return end["finished"]!.AsArray().Count == 1 && (int)end["steel"]! == 15
             ? Evidence(before, after, end)
@@ -359,7 +355,7 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
         await FactoryAsync(f => (string?)f["process"] == "VFEFactory_SmeltMetalFromSlag");
         await host.RequestAsync("fill processor", "processor_filled", new JsonObject { ["thing"] = Factory }, ct);
         await RunAsync(GenRareTicks + 10);
-        await RunUntilStoppedAsync("after rare tick",
+        await RunAndStopAsync("after rare tick",
             new JsonObject { ["thing"] = Factory, ["ticks"] = 10, ["within"] = 2 * GenRareTicks }, "Ultrafast");
         return await FactoryAsync(f => Left(f) > 0 && Left(f) < (int)f["ticks"]!);
     }
@@ -378,7 +374,7 @@ internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, Cancellati
     private Task CloseAsync(Peer peer) => Invoke(peer, Overclock, "Close", ["false"], on: "window");
 
     private Task RunAsync(int ticks) =>
-        RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
+        RunAndStopAsync("ticks", new JsonObject { ["count"] = ticks, ["within"] = ticks + 60 }, "Ultrafast");
 
     // The smelter, once both peers agree on it and the condition holds.
     private async Task<JsonNode> FactoryAsync(Func<JsonNode, bool>? condition = null)

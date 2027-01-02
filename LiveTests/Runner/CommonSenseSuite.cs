@@ -18,15 +18,15 @@ internal sealed class CommonSenseSuite : CompatSuite
     private const string Meal = "MealSimple";
 
     // The settings' fields, and the starts of their labels.
-    private static readonly (string Field, string Label) HaulAll = ("adv_haul_all_ings", "Pawns are encouraged to pick up all ingredients");
-    private static readonly (string Field, string Label) RandomIngredients = ("add_meal_ingredients", "Add random ingredients");
+    private static readonly (string Field, string Label) _haulAll = ("adv_haul_all_ings", "Pawns are encouraged to pick up all ingredients");
+    private static readonly (string Field, string Label) _randomIngredients = ("add_meal_ingredients", "Add random ingredients");
 
     // Unloading three things or cooking two meals takes far less.
     private const int WorkTicks = 15000;
 
     // A simple meal takes 10 of these, or 11 when the game rounds the last stack's share up, so each comes from at least
     // three stacks: all but the last go into the inventory, and that one stays in the cook's hands.
-    private static readonly Stack[] Ingredients =
+    private static readonly Stack[] _ingredients =
     [
         new("potatoes", "RawPotatoes", -8, 1), new("rice", "RawRice", -9, -1), new("corn", "RawCorn", -10, 1),
         new("berries", "RawBerries", -11, -1), new("fungus", "RawFungus", -12, 1), new("more potatoes", "RawPotatoes", -13, -1),
@@ -90,17 +90,17 @@ internal sealed class CommonSenseSuite : CompatSuite
                 NeedsWindow = true,
             },
             new("CS11", "Client rejoins while a jacket is marked; the mark is still there, and the colonist unloads it alike on both peers",
-                RejoinMarkedAsync) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(RejoinMarkedAsync)) { NeedsWindow = true },
             new("CS12", "A cook takes all ingredients into the inventory for the client's bill; the meals are the same on both peers",
                 HaulAllAsync),
             new("CS13", "Client watches the cook's Gear tab and drafts them with ingredients in the inventory; they are used or unloaded alike",
                 DraftedCookAsync) { NeedsWindow = true },
-            new("CS14", "Client rejoins while a cook has ingredients in the inventory; the meals are the same on both peers", RejoinCookAsync),
+            new("CS14", "Client rejoins while a cook has ingredients in the inventory; the meals are the same on both peers", () => WithOrdinaryPauseAsync(RejoinCookAsync)),
             new("CS15", "Client turns off hauling all ingredients in the mod's settings; the cook carries them by hand on both peers",
                 HaulAllOffAsync) { NeedsWindow = true },
             // Last: the setting changes every meal the game makes from nothing.
             new("CS16", "Client turns on random ingredients and rejoins; new meals get the same ingredients on both peers",
-                RandomIngredientsAsync) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(RandomIngredientsAsync)) { NeedsWindow = true },
         ];
     }
 
@@ -197,7 +197,7 @@ internal sealed class CommonSenseSuite : CompatSuite
         await DraftAsync(false);
         var held = await RunUntilHeldAsync();
         await DraftAsync(true);
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 120 });
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 120 });
         var drafted = await GearAsync(g => (bool)g["Drafted"]!);
         // The client's tab must have had ingredients to draw.
         if (drafted[0]["state"]!["gear"]!["inventory"]!.AsArray().Count == 0)
@@ -224,13 +224,13 @@ internal sealed class CommonSenseSuite : CompatSuite
         }
 
         // The new client game has noted nothing from before it joined, so only what follows is compared.
-        var tick = (int)(await host.SnapshotAsync(ct))["game_tick"]!;
+        var tick = await MapTickAsync();
         return new JsonObject { ["held"] = Arr(held), ["join"] = join, ["after"] = Arr(after), ["cooked"] = await CookAsync(tick) };
     }
 
     private async Task<JsonNode> HaulAllOffAsync()
     {
-        var evidence = new JsonObject { ["off"] = await SwitchAsync(HaulAll, false) };
+        var evidence = new JsonObject { ["off"] = await SwitchAsync(_haulAll, false) };
         await LayOutCookAsync();
         await PasteBillAsync();
         await DraftAsync(false);
@@ -241,7 +241,7 @@ internal sealed class CommonSenseSuite : CompatSuite
             throw new CaseFailure("The cook still took ingredients into the inventory after the client turned that off", evidence);
         }
 
-        evidence["on"] = await SwitchAsync(HaulAll, true);
+        evidence["on"] = await SwitchAsync(_haulAll, true);
         await LayOutCookAsync();
         await PasteBillAsync();
         await DraftAsync(false);
@@ -256,13 +256,13 @@ internal sealed class CommonSenseSuite : CompatSuite
     private async Task<JsonNode> RandomIngredientsAsync()
     {
         await LayOutAsync(gear: false);
-        var evidence = new JsonObject { ["on"] = await SwitchAsync(RandomIngredients, true) };
+        var evidence = new JsonObject { ["on"] = await SwitchAsync(_randomIngredients, true) };
         evidence["before"] = await MakeMealsAsync("before");
         evidence["join"] = await WarmJoinAsync();
         evidence["after"] = await MakeMealsAsync("after");
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 300 });
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 300 });
         evidence["later"] = Arr(await WaitPeersAsync(GearRequest(), []));
-        evidence["off"] = await SwitchAsync(RandomIngredients, false);
+        evidence["off"] = await SwitchAsync(_randomIngredients, false);
         return evidence;
     }
 
@@ -278,7 +278,7 @@ internal sealed class CommonSenseSuite : CompatSuite
     // Meals the game makes from nothing, as for a trader's stock or a drop pod.
     private async Task<JsonNode> MakeMealsAsync(string part)
     {
-        string[] names = [$"{part} meal a", $"{part} meal b"];
+        var names = new[] { $"{part} meal a", $"{part} meal b" };
         foreach (var name in names)
         {
             await host.RequestAsync("spawn", "spawned", new JsonObject { ["name"] = name, ["def"] = "MealFine", ["near"] = Worker }, ct);
@@ -292,7 +292,7 @@ internal sealed class CommonSenseSuite : CompatSuite
 
     private Task LayOutCookAsync()
     {
-        return LayOutAsync(gear: false, cook: true, Ingredients);
+        return LayOutAsync(gear: false, cook: true, _ingredients);
     }
 
     private async Task LayOutAsync(bool gear, bool cook = false, params Stack[] items)
@@ -356,7 +356,7 @@ internal sealed class CommonSenseSuite : CompatSuite
         await client.RequestAsync("paste bill", "bill_pasted", new JsonObject
         {
             ["recipe"] = "CookMealSimple", ["count"] = 2,
-            ["only"] = new JsonArray(Ingredients.Select(i => i.Def).Distinct().Select(d => (JsonNode)d).ToArray()),
+            ["only"] = new JsonArray(_ingredients.Select(i => i.Def).Distinct().Select(d => (JsonNode)d).ToArray()),
         }, ct);
         await WaitPeersAsync(new JsonObject { ["bills"] = new JsonArray("stove") }, [],
             r => r["state"]!["bills"]!["stove"] is JsonArray { Count: 1 });
@@ -389,8 +389,8 @@ internal sealed class CommonSenseSuite : CompatSuite
 
         var items = pair[0]["state"]!["site_items"]!.AsArray();
         var meals = items.Where(i => (string?)i!["def"] == Meal).ToList();
-        var left = items.Where(i => Ingredients.Any(s => s.Def == (string?)i!["def"])).Sum(i => (int)i!["count"]!);
-        var used = Ingredients.Sum(i => i.Count) - left;
+        var left = items.Where(i => _ingredients.Any(s => s.Def == (string?)i!["def"])).Sum(i => (int)i!["count"]!);
+        var used = _ingredients.Sum(i => i.Count) - left;
         return meals.Sum(m => (int)m!["count"]!) == 2 && meals.All(m => m!["ingredients"]!.AsArray().Count > 0) && used is >= 20 and <= 22
             ? evidence
             : throw new CaseFailure($"There should be two meals with ingredients, made of 20 to 22 raw food, not of {used}: "
@@ -413,7 +413,7 @@ internal sealed class CommonSenseSuite : CompatSuite
         with["within"] = WorkTicks;
         try
         {
-            await RunUntilStoppedAsync(until, with, speed);
+            await RunAndStopAsync(until, with, speed);
         }
         catch (CaseFailure failure)
         {

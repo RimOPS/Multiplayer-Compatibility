@@ -212,7 +212,7 @@ internal sealed class AllowToolSuite : CompatSuite
         }
 
         var marked = await WaitPeersAsync(Marks(_stacks), [], r => _stacks.All(s => IsMarked(r, s) && !IsForbidden(r, s)));
-        var after = await HaulForAnHourAsync(_stacks, Tick(marked[0]));
+        var after = await HaulForAnHourAsync(_stacks, await MapTickAsync());
         return new JsonObject { ["marked"] = Arr(marked), ["after"] = Arr(after) };
     }
 
@@ -239,9 +239,11 @@ internal sealed class AllowToolSuite : CompatSuite
 
         // With finishing off turned on, the hunter would walk to the downed hare rather than shoot it from here.
         var request = Marks([Hunter]);
-        request["job_log"] = new JsonObject { ["pawn"] = Hunter, ["since"] = Tick(changed[0]) };
+        request["job_log"] = new JsonObject { ["pawn"] = Hunter, ["since"] = await MapTickAsync() };
         var before = await WaitPeersAsync(request, []);
         await RunUntilGoneAsync(Prey);
+        // The hunter would walk to the hare in this time, if finishing off were still on.
+        await RunTicksAsync(IdleTicks);
         var after = await WaitPeersAsync(request, []);
         var evidence = new JsonObject
         {
@@ -255,6 +257,7 @@ internal sealed class AllowToolSuite : CompatSuite
             throw new CaseFailure("The hunter left its place to finish the hare off, though the client turned that off", evidence);
         }
 
+        RequireJobs(after[0], Hunter, evidence);
         await PressLabel(client, Hunter, "PartyHuntToggle_label");
         evidence["off"] = Arr(await WaitPeersAsync(PartyHunt(), [], r => !IsHunting(r)));
         return evidence;
@@ -327,7 +330,7 @@ internal sealed class AllowToolSuite : CompatSuite
 
         await PressLabel(client, LateKnife, "CommandAllow");
         var allowed = await WaitPeersAsync(Marks([LateKnife]), [], r => IsMarked(r, LateKnife) && !IsForbidden(r, LateKnife));
-        var after = await HaulForAnHourAsync([LateKnife], Tick(allowed[0]));
+        var after = await HaulForAnHourAsync([LateKnife], await MapTickAsync());
         return new JsonObject { ["allowed"] = Arr(allowed), ["after"] = Arr(after) };
     }
 
@@ -418,7 +421,7 @@ internal sealed class AllowToolSuite : CompatSuite
             return await WaitPeersAsync(request, [], r => _stacks.All(s => IsMarked(r, s) && !IsForbidden(r, s))
                 && r["state"]!["colonist_jobs"]!.AsObject().Any(j => _stacks.Contains((string?)j.Value?["target"])));
         });
-        var after = await HaulForAnHourAsync(_stacks, Tick(dragged[0]));
+        var after = await HaulForAnHourAsync(_stacks, await MapTickAsync());
         return new JsonObject { ["before"] = Arr(before), ["dragged"] = Arr(dragged), ["after"] = Arr(after) };
     }
 
@@ -447,9 +450,22 @@ internal sealed class AllowToolSuite : CompatSuite
             throw new CaseFailure($"Not every stack was hauled within an hour: {hauling.ToJsonString()}", Arr(after));
         }
 
-        return stacks.Any(s => IsMarked(after[0], s))
-            ? throw new CaseFailure("A stored stack still has its urgent hauling order", Arr(after))
-            : after;
+        if (stacks.Any(s => IsMarked(after[0], s)))
+        {
+            throw new CaseFailure("A stored stack still has its urgent hauling order", Arr(after));
+        }
+
+        RequireJobs(after[0], Hauler, Arr(after));
+        return after;
+    }
+
+    // Two empty logs are equal too, and then the case has compared no jobs.
+    private static void RequireJobs(JsonObject report, string pawn, JsonNode evidence)
+    {
+        if (report["state"]!["job_log"]!.AsArray().Count == 0)
+        {
+            throw new CaseFailure($"The job log of the {pawn} is empty in both games after they ran, so the case compared no jobs", evidence);
+        }
     }
 
     // Makes each peer's alert look for things until it lists exactly these. It keeps what it found for a second.
@@ -527,13 +543,12 @@ internal sealed class AllowToolSuite : CompatSuite
     // A killed pawn is gone too: what is left is its corpse.
     private Task RunUntilGoneAsync(string thing)
     {
-        return RunUntilStoppedAsync("gone", new JsonObject { ["thing"] = thing });
+        return RunAndStopAsync("gone", new JsonObject { ["thing"] = thing });
     }
 
-    // The speed does not change what happens; at normal speed an hour can take minutes on a slow PC.
     private Task RunTicksAsync(int count)
     {
-        return RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = count }, "Superfast");
+        return RunAndStopAsync("ticks", new JsonObject { ["count"] = count });
     }
 
     // Chooses the client's menu option, then waits until both peers have each item forbidden and marked as given.
@@ -603,11 +618,6 @@ internal sealed class AllowToolSuite : CompatSuite
     private static JsonObject PartyHunt()
     {
         return new() { ["party_hunt"] = true };
-    }
-
-    private static int Tick(JsonObject report)
-    {
-        return (int)report["state"]!["tick"]!;
     }
 
     private static JsonNode Mark(JsonObject report, string name)

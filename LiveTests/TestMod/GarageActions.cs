@@ -40,40 +40,40 @@ public static partial class Actions
         StateGroups["vehicle_extras"] = _ => VehicleExtrasState();
         StateGroups["wreck"] = _ => WreckState();
         // "dx" is the door's, as in the layout.
-        StopConditions["garage moving"] = request =>
+        ExactConditions["garage moving"] = request =>
         {
             var door = DoorAt(Int(request, "dx", 0));
             return () => TicksLeft(door, "tickOpening") > 0 || TicksLeft(door, "tickClosing") > 0;
         };
         // The door is another thing once it has opened or closed, so it is looked up each time.
-        StopConditions["garage door"] = request =>
+        ExactConditions["garage door"] = request =>
         {
             var dx = Int(request, "dx", 0);
             var opened = Flag(request, "opened");
             return () => DoorAt(dx) is { } door && (bool)ReadPath(door, "opened") == opened;
         };
-        StopConditions["garage powered"] = request =>
+        ExactConditions["garage powered"] = request =>
         {
             var dx = Int(request, "dx", 0);
             return () => DoorAt(dx).TryGetComp<CompPowerTrader>().PowerOn;
         };
-        StopConditions["worker job"] = request =>
+        ExactConditions["worker job"] = request =>
         {
             var job = Str(request, "job");
-            return () => CrewMember(Worker)?.CurJobDef?.defName == job;
+            return () => SpawnedPawn(Worker)?.CurJobDef?.defName == job;
         };
-        StopConditions["vehicle fuel below"] = request =>
+        ExactConditions["vehicle fuel below"] = request =>
         {
             var value = Int(request, "value", 0);
             return () => WaitingFor is { } vehicle && (float)ReadPath(vehicle, "CompFueledTravel.Fuel") < value;
         };
-        StopConditions["smoke charges"] = request =>
+        ExactConditions["smoke charges"] = request =>
         {
             var count = Int(request, "count", 0);
             return () => WaitingFor is ThingWithComps vehicle && (int)ReadPath(CompOf(vehicle, "CompReloadableWithVerbs"), "RemainingCharges") == count;
         };
-        StopConditions["turret ready"] = _ => () => WaitingFor is Pawn vehicle && (int)ReadPath(Turret(vehicle), "ReloadTicks") <= 0;
-        StopConditions["wreck restored"] = _ => () => RestoredFrame() != null;
+        ExactConditions["turret ready"] = _ => () => WaitingFor is Pawn vehicle && (int)ReadPath(Turret(vehicle), "ReloadTicks") <= 0;
+        ExactConditions["wreck restored"] = _ => () => RestoredFrame() != null;
         // The defs are not loaded yet when the mods are made.
         LongEventHandler.ExecuteWhenFinished(AddFixtureComps);
     }

@@ -62,20 +62,20 @@ public static partial class Actions
     private static void RegisterGearWaits()
     {
         // The worker has at least "stacks" stacks in its inventory.
-        StopConditions["inventory"] = request =>
+        ExactConditions["inventory"] = request =>
         {
             var held = NamedPawn(GearWorker).inventory.innerContainer;
             var stacks = Int(request, "stacks", 1);
             return () => held.Count >= stacks;
         };
         // Every one of "names", things the worker has now, lies on the map without a mark.
-        StopConditions["unloaded"] = request =>
+        ExactConditions["unloaded"] = request =>
         {
             var things = Names(request.GetProperty("names")).Select(NamedThing).ToList();
             return () => things.All(t => t.Spawned && !MarkedToUnload(t));
         };
         // At least "count" of "def" lie on the map, and the worker's hands and inventory are empty.
-        StopConditions["made"] = request =>
+        ExactConditions["made"] = request =>
         {
             var worker = NamedPawn(GearWorker);
             var def = DefDatabase<ThingDef>.GetNamed(Str(request, "def"));
