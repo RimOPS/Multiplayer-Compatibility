@@ -37,7 +37,6 @@ public static partial class Actions
         RegisterFarming();
         StateGroups["mushrooms"] = MushroomZones;
         RegisterPower();
-        RegisterPaste();
         RegisterTraits();
         RegisterMinimap();
         RegisterLandforms();
@@ -48,6 +47,7 @@ public static partial class Actions
         RegisterMapPreview();
         RegisterProcessors();
         RegisterBrewing();
+        RegisterPaste();
         RegisterMorePlants();
         RegisterEndangered();
         RegisterBarriers();
