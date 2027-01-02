@@ -156,6 +156,7 @@ Vanilla Storytellers Expanded - Winston Waves | [![url][steam]](https://steamcom
 Vanilla Traits Expanded | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=2296404655) [![url][repo]](https://github.com/Vanilla-Expanded/VanillaTraitsExpanded)
 What the hack?! | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=1505914869) [![url][repo]](https://github.com/rheirman/WhatTheHack/)
 Windows | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=2571189146) [![url][repo]](https://github.com/Owlchemist/OpenTheWindows)
+Work Priority Auto-Optimiser (WPO) | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=3617850833)
 Work Tab | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=725219116) [![url][repo]](https://github.com/fluffy-mods/WorkTab)
 Compositable Loadouts | [![url][steam]](https://steamcommunity.com/workshop/filedetails/?id=2679126859) [![url][repo]](https://github.com/simplyWiri/Loadout-Compositing)
 Save Our Ship 2 | [![url][steam]](https://steamcommunity.com/sharedfiles/filedetails/?id=1909914131) 

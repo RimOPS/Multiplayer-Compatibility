@@ -50,6 +50,7 @@ public static partial class Actions
         RegisterMorePlants();
         RegisterEndangered();
         RegisterBarriers();
+        RegisterWorkOptimiser();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
     }
