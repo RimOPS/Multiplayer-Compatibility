@@ -34,19 +34,18 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(TraitLayout));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Newcomers));
         StateGroups["traits"] = _ => TraitState();
-        StopConditions["drafted pawn elsewhere"] = request =>
+        ExactConditions["drafted pawn elsewhere"] = request =>
         {
-            var from = request.GetProperty("pawns").EnumerateArray().Select(n => n.GetString()).ToDictionary(n => n, n => NamedThing(n).Position);
-            return () => from.Any(p => NamedThing(p.Key) is not Pawn { Spawned: true } pawn
-                || (pawn.CurJobDef == JobDefOf.Wait_Combat && pawn.Position != p.Value));
+            var from = PawnsOf(request).ToDictionary(p => p, p => p.Position);
+            return () => from.Any(p => !p.Key.Spawned || (p.Key.CurJobDef == JobDefOf.Wait_Combat && p.Key.Position != p.Value));
         };
-        StopConditions["order forgotten"] = request =>
+        ExactConditions["order forgotten"] = request =>
         {
             var pawns = PawnsOf(request);
             var dropped = (IDictionary)ReadPath(TraitsManager, "absentMindedWithLastDiscardedTick");
             return () => pawns.Any(p => dropped.Contains(p) && (int)dropped[p] > 0 && p.CurJob is not { playerForced: true });
         };
-        StopConditions["asleep"] = request =>
+        ExactConditions["asleep"] = request =>
         {
             var pawns = PawnsOf(request);
             return () => pawns.All(p => p.jobs.curDriver?.asleep ?? false);

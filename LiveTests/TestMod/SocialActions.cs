@@ -58,12 +58,12 @@ public static partial class Actions
         StateGroups["inspirations"] = _ => InspirationsState();
         StateGroups["traits_developed"] = _ => traitsDeveloped;
         StateGroups["newcomers"] = _ => newcomers;
-        StopConditions["both build"] = _ =>
+        ExactConditions["both build"] = _ =>
         {
             var builders = new[] { (Pawn)NamedThing(Teacher), (Pawn)NamedThing(Pupil) };
             return () => builders.All(b => b.CurJobDef == JobDefOf.FinishFrame && !b.pather.Moving);
         };
-        StopConditions["vented"] = _ =>
+        ExactConditions["vented"] = _ =>
         {
             var (venter, friend) = ((Pawn)NamedThing(Teacher), (Pawn)NamedThing(Pupil));
             return () => HasMemory(friend, "VSIE_VentedOnMe") && venter.CurJobDef?.defName != "VSIE_VentToFriend";
@@ -235,14 +235,15 @@ public static partial class Actions
     [DebugAction(Category, "Live: expire reputation", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void ExpireReputationRequest()
     {
-        ExpireReputation();
+        ExpireReputation(SpawnedSocial(Prisoner));
     }
 
+    // With the pawn this is a command of the pawn's map, as in EndJob: the mod compares the tick with the map's clock.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void ExpireReputation()
+    public static void ExpireReputation(Pawn prisoner)
     {
         RequireSynchronized("Changing the mod's cache must be synchronized");
-        var cached = CachedReputation();
+        var cached = CachedReputation(prisoner);
         Require(cached != null, "The mod has no reputation of the prisoner yet");
         AccessTools.Field(cached.GetType(), "updateTick").SetValue(cached, Find.TickManager.TicksGame - GenDate.TicksPerHour * 2);
         reputationAsked = 0;
@@ -260,10 +261,17 @@ public static partial class Actions
         Emit("prisoner_watched", new { });
     }
 
-    private static object CachedReputation()
+    private static Pawn SpawnedSocial(string name)
+    {
+        var pawn = NamedThing(name) as Pawn;
+        Require(pawn is { Spawned: true }, $"{name} is not a spawned pawn");
+        return pawn;
+    }
+
+    private static object CachedReputation(Pawn prisoner)
     {
         var cache = (IDictionary)AccessTools.Field(VsieNamespace + "VSIE_Utils:averageOpinionOfCache").GetValue(null);
-        return cache[NamedThing(Prisoner)];
+        return cache[prisoner];
     }
 
     // What the mod last worked out, and the mood that comes of it. Reads fields only: asking the mod can change it.
@@ -277,7 +285,7 @@ public static partial class Actions
         return new
         {
             tick = Find.TickManager.TicksGame,
-            average = CachedReputation() is { } cached ? (float)ReadPath(cached, "value") : (float?)null,
+            average = CachedReputation(pawn) is { } cached ? (float)ReadPath(cached, "value") : (float?)null,
             mood = pawn.needs.mood.CurLevel,
         };
     }
@@ -289,14 +297,15 @@ public static partial class Actions
     [DebugAction(Category, "Live: teach", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void TeachRequest()
     {
-        Teach();
+        Teach(SpawnedSocial(Teacher));
     }
 
+    // A command of the teacher's map, so that the interaction has the time of its clock.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void Teach()
+    public static void Teach(Pawn teacher)
     {
         RequireSynchronized("An interaction must be synchronized");
-        var (teacher, pupil) = ((Pawn)NamedThing(Teacher), (Pawn)NamedThing(Pupil));
+        var pupil = (Pawn)NamedThing(Pupil);
         var def = DefDatabase<InteractionDef>.GetNamed("VSIE_Teaching");
         // They may have just had a chat.
         AccessTools.Field(typeof(Pawn_InteractionsTracker), "lastInteractionTime").SetValue(teacher.interactions, -9999);
@@ -312,14 +321,15 @@ public static partial class Actions
     [DebugAction(Category, "Live: break down", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void BreakDownRequest()
     {
-        BreakDown();
+        BreakDown(SpawnedSocial(Teacher));
     }
 
+    // A command of the teacher's map, so that the job which starts in it has the time of its clock.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void BreakDown()
+    public static void BreakDown(Pawn teacher)
     {
         RequireSynchronized("A mental break must be synchronized");
-        var (teacher, pupil) = ((Pawn)NamedThing(Teacher), (Pawn)NamedThing(Pupil));
+        var pupil = (Pawn)NamedThing(Pupil);
         // The mod asks only pawns with a relation.
         teacher.relations.AddDirectRelation(DefDatabase<PawnRelationDef>.GetNamed("VSIE_BestFriend"), pupil);
         Think(teacher, pupil, 60);

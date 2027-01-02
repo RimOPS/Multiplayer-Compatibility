@@ -20,11 +20,13 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PlaceBlueprintNamed));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PickUpAndDeliver));
         RegisterRunUntil();
+        RegisterRunAndGun();
         RegisterFixtures();
         RegisterReplaceStuff();
         RegisterDefensivePositions();
         RegisterQualityBuilder();
         RegisterOneSpot();
+        RegisterDeepStorage();
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();
@@ -48,6 +50,8 @@ public static partial class Actions
         RegisterMorePlants();
         RegisterEndangered();
         RegisterRpgGear();
+        RegisterBarriers();
+        RegisterSidearms();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
     }

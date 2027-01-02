@@ -19,7 +19,7 @@ public static partial class Actions
     {
         Sync.RegisterSyncMethod(typeof(Actions), nameof(DressColonist));
         StateGroups["gear"] = request => Names(request).ToDictionary(n => n, n => GearState(NamedPawn(n)));
-        StopConditions["on the ground"] = request =>
+        ExactConditions["on the ground"] = request =>
         {
             var names = Names(request.GetProperty("things")).ToList();
             return () => names.All(n => NamedThing(n) is { Spawned: true });

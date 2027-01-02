@@ -39,16 +39,21 @@ namespace Multiplayer.Compat
             {
                 var method = AccessTools.DeclaredMethod(tabType, methodName);
                 if (method != null)
+                {
                     MP.RegisterSyncMethod(method)
                         .SetContext(SyncContext.MapSelected | SyncContext.QueueOrder_Down)
                         .CancelIfAnyArgNull()
                         .CancelIfNoSelectedMapObjects();
+                }
             }
 
             // Remove/add forced apparel
-            if (mod.PackageId == "Sandy.RPGStyleInventory.avilmask.Revamped".ToLower()) {
+            if (mod.PackageId == "Sandy.RPGStyleInventory.avilmask.Revamped".ToLower())
+            {
                 foreach (var sync in MpCompat.RegisterLambdaDelegate(tabType, "PopupMenu", 0, 1))
+                {
                     sync.CancelIfAnyFieldNull();
+                }
 
                 // The option to force adds the apparel to the forced list without looking whether it is there. That is
                 // enough for one player, whose menu offers it only for apparel that is not forced. Two players can both
@@ -59,7 +64,9 @@ namespace Multiplayer.Compat
         }
 
         private static bool SkipIfForced(Pawn ___pawn, Apparel ___apparel)
-            => !___pawn.outfits.forcedHandler.ForcedApparel.Contains(___apparel);
+        {
+            return !___pawn.outfits.forcedHandler.ForcedApparel.Contains(___apparel);
+        }
 
         private static void SyncITab(SyncWorker sync, ref ITab_Pawn_Gear gearITab)
         {

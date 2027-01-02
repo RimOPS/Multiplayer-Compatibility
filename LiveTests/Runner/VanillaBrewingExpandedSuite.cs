@@ -64,7 +64,8 @@ internal sealed class VanillaBrewingExpandedSuite : CompatSuite
             new("VBE07", "Client orders masterwork ambrandy drunk, which inspires creativity, and then excellent, which does not; alike on both peers",
                 InspirationAsync),
             new("VBE08", "Client sets a process to repeat forever, then back with plus and with minus; alike on both peers", RepeatAsync) { NeedsWindow = true },
-            new("VBE09", "Client rejoins while ambrandy ferments and a colonist has had a cocktail; both go on alike", RejoinAsync),
+            new("VBE09", "Client rejoins while ambrandy ferments and a colonist has had a cocktail; both go on alike",
+                () => WithOrdinaryPauseAsync(RejoinAsync)),
             // Without a drawn interface nobody looks at the tab: the case would pass and show nothing.
             new("VBE10", "Only the client looks at a cask with two processes; it changes to the one with ingredients at the same time on both peers",
                 WatchedCaskAsync) { NeedsWindow = true },
@@ -338,6 +339,7 @@ internal sealed class VanillaBrewingExpandedSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         var list = things.Select(t => (JsonNode)new JsonObject { ["name"] = t.Name, ["def"] = t.Def, ["dx"] = t.Dx, ["quality"] = t.Quality });
         await host.RequestAsync("brewing layout", "brewing_layout", new JsonObject { ["things"] = new JsonArray(list.ToArray()) }, ct);
+        await BothHaveAsync();
         await DrinkerAsync();
     }
 
@@ -384,7 +386,7 @@ internal sealed class VanillaBrewingExpandedSuite : CompatSuite
     private Task RunUntilAsync(string until, int within, JsonObject with, string speed = "Ultrafast")
     {
         with["within"] = within;
-        return RunUntilStoppedAsync(until, with, speed);
+        return RunAndStopAsync(until, with, speed);
     }
 
     private async Task<JsonNode> DrinkerAsync(Func<JsonNode, bool>? condition = null) => await StateAsync("drinker", condition);

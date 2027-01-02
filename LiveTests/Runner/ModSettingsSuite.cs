@@ -12,7 +12,7 @@ namespace LiveTests.Runner;
 /// the client's own settings files are made the host's again, so a client that restarts, as the warm join after a
 /// failed case or a part b does, joins without a mismatch.
 /// </summary>
-internal sealed class ModSettingsSuite : CompatSuite
+internal sealed partial class ModSettingsSuite : CompatSuite
 {
     private const string RealisticRooms = "lucifer.realisticrooms";
     private const string Stonecutting = "scherub.stonecuttingextended";
@@ -86,6 +86,8 @@ internal sealed class ModSettingsSuite : CompatSuite
             new(CookSpoilingFirst, "Cook Spoiling First", Workshop + "3613496333", AnyGameVersion: true),
             new(CommonSense, "Common Sense", Workshop + "1561769193"),
             new(ChemfuelXp, "Chemfuel Production Gives XP", Workshop + "3539076000", AnyGameVersion: true),
+            new(CaravanMood, "Caravan Mood Buff", Workshop + "2680751877"),
+            new(TradeExperience, "Social Experience from Trade", Workshop + "3400608063"),
             Compat,
         ],
         (h, c, t) => new ModSettingsSuite(h, c, t),
@@ -110,6 +112,10 @@ internal sealed class ModSettingsSuite : CompatSuite
             [XmlExtensions + ":XmlMod"] = Settings("XmlExtensions.XmlModBaseSettings", new XElement("dataDict",
                 new XElement("keys", new XElement("li", $"{ChemfuelXmlMod};{ChemfuelKey}")),
                 new XElement("values", new XElement("li", "1")))),
+            [CaravanMood + ":CaravanMoodBuff"] = Settings("CaravanMoodBuff.CaravanMoodBuffSettings",
+                new XElement("CaravanTraveling_MoodEffect", GloomyTrip)),
+            [TradeExperience + ":SocialEXPFromTrade"] = Settings("SocialEXPFromTrade.Settings",
+                new XElement("SocialEXPFromTrade_BuyingMultiplier", 5)),
         });
 
     // The fixtures a case's part a and part b share, built once.
@@ -125,7 +131,9 @@ internal sealed class ModSettingsSuite : CompatSuite
     protected override string Prefix => "SET";
 
     protected override string[] CompatFor =>
-        [DestroyItem, TradingSpot, CookSpoilingFirst, Stonecutting, RealisticRooms, Landforms];
+        [
+            DestroyItem, TradingSpot, CookSpoilingFirst, Stonecutting, RealisticRooms, Landforms, CaravanMood, TradeExperience,
+        ];
 
     protected override ConfigSync JoinConfigs => ConfigSync.Accept;
 
@@ -134,9 +142,12 @@ internal sealed class ModSettingsSuite : CompatSuite
     protected override IEnumerable<ModCase> ModCases()
     {
         // The ticket's cases have two parts each; they are two cases here, every part a first. SET01 and SET06 are
-        // RIMW-110's.
+        // RIMW-110's, in a file of their own.
         return
         [
+            new("SET01a", "Caravan Mood Buff's traveling effect, -60 on the client at start, is the host's 10 after config "
+                + "sync: a caravan member's mood rises alike",
+                () => AtJoinAsync(CaravanMood, TripAtStartAsync)),
             new("SET02a", "Realistic Rooms' space stages, the client's at start, are the host's after config sync: "
                 + "a 5x5 bedroom's stage agrees",
                 () => AtJoinAsync(RealisticRooms, RoomStageAtStartAsync)),
@@ -149,6 +160,9 @@ internal sealed class ModSettingsSuite : CompatSuite
             new("SET05a", "Destroy Item's instant destruction, on for the client at start, is the host's after config "
                 + "sync: the item's hit points agree",
                 () => AtJoinAsync(DestroyItem, () => DestroyAsync("a", false))),
+            new("SET06a", "Social Experience from Trade's buying multiplier, 5 on the client at start, is the host's 1 after "
+                + "config sync: the negotiator learns the same from a trade",
+                () => AtJoinAsync(TradeExperience, TradeAtStartAsync)),
             new("SET07a", "Trading Spot's visitors setting, off for the client at start, is the host's after config "
                 + "sync: the visitors' chill spot agrees",
                 () => AtJoinAsync(TradingSpot, VisitorsAsync)),
@@ -164,12 +178,26 @@ internal sealed class ModSettingsSuite : CompatSuite
             new("SET11a", "Chemfuel Production XP's learn factor, 1 on the client at start, is the host's after config "
                 + "sync",
                 () => AtJoinAsync(XmlExtensions, ChemfuelFactorAsync)),
+            new("SET01b", "Client types -60 as Caravan Mood Buff's traveling effect mid-game; on both peers a caravan "
+                + "member's mood falls",
+                () => MidGameAsync(TripMidGameAsync)) { NeedsWindow = true },
+            new("SET01c", "Client rejoins after the change to Caravan Mood Buff; a new caravan member's mood still falls on "
+                + "both peers",
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(TripAfterRejoinAsync))) { NeedsWindow = true },
+            new("SET01d", "Client resets Caravan Mood Buff's traveling effect and changes how long a won battle is "
+                + "remembered; both peers have both, and a caravan member's mood rises",
+                () => MidGameAsync(TripAfterResetAsync)) { NeedsWindow = true },
+            new("SET01e", "Two colonies each keep their own Caravan Mood Buff settings as the game switches between them",
+                () => MidGameAsync(TripColoniesAsync)),
+            new("SET01f", "Client joins while Caravan Mood Buff lets a won battle be remembered for no time; once it is "
+                + "for 2 days, a colonist remembers one on both peers",
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(MemoryOfNoDaysAsync))),
             new("SET02b", "Client raises Realistic Rooms' somewhat-spacious threshold mid-game; the 5x5 bedroom is only "
                 + "average-sized on both peers",
                 () => MidGameAsync(RoomStageMidGameAsync)) { NeedsWindow = true },
             new("SET02c", "Client rejoins after the change to Realistic Rooms; the 5x5 bedroom is still average-sized on "
                 + "both peers",
-                () => MidGameAsync(RoomStageAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(RoomStageAfterRejoinAsync))) { NeedsWindow = true },
             new("SET02d", "Client turns off Realistic Rooms' filth tweak after only it has looked at a dirty bedroom; the "
                 + "room and the pawn in it get the uglier dirt on both peers, and the room still after a rejoin",
                 () => MidGameAsync(FilthTweakAsync)) { NeedsWindow = true },
@@ -181,7 +209,7 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(StonecuttingMidGameAsync)) { NeedsWindow = true },
             new("SET03c", "Client rejoins after the change to Stonecutting Extended; a pawn who cuts blocks still learns "
                 + "Artistic on both peers",
-                () => MidGameAsync(StonecuttingAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(StonecuttingAfterRejoinAsync))) { NeedsWindow = true },
             new("SET03d", "Two colonies each keep their own stonecutting work and skill as the game switches between them, "
                 + "and a skill the mod does not have is refused",
                 () => MidGameAsync(StonecuttingColoniesAsync)),
@@ -192,7 +220,7 @@ internal sealed class ModSettingsSuite : CompatSuite
                 + "the job's first step",
                 () => MidGameAsync(() => DestroyAsync("b", true))) { NeedsWindow = true },
             new("SET05c", "Client rejoins after the change to Destroy Item; both peers still destroy an item at once",
-                () => MidGameAsync(DestroyAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(DestroyAfterRejoinAsync))) { NeedsWindow = true },
             new("SET05d", "Client uses Destroy Item's settings window: drawing it sends nothing, a slider's drag is one "
                 + "change, two changes in a row both count, and a change taken back at once is gone",
                 () => MidGameAsync(DestroyWindowAsync)) { NeedsWindow = true },
@@ -200,6 +228,15 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(DestroyOwnSettingsAsync)) { NeedsWindow = true },
             new("SET05f", "Two colonies each keep their own Destroy Item settings as the game switches between them",
                 () => MidGameAsync(DestroyColoniesAsync)),
+            new("SET06b", "Client sets Social Experience from Trade's buying multiplier to 3 mid-game; the negotiator learns "
+                + "three times the goods' value on both peers",
+                () => MidGameAsync(TradeMidGameAsync)) { NeedsWindow = true },
+            new("SET06c", "Client changes what selling teaches and rejoins; the negotiator of a deal that buys and sells "
+                + "learns by both multipliers on both peers",
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(TradeAfterRejoinAsync))) { NeedsWindow = true },
+            new("SET06d", "Two colonies each keep their own Social Experience from Trade settings as the game switches "
+                + "between them",
+                () => MidGameAsync(TradeColoniesAsync)),
             new("SET07b", "Client turns off Trading Spot's visitors setting mid-game; both peers leave a visitor "
                 + "lord's chill spot alone",
                 () => MidGameAsync(VisitorsLeftAloneAsync)) { NeedsWindow = true },
@@ -211,7 +248,7 @@ internal sealed class ModSettingsSuite : CompatSuite
                 () => MidGameAsync(() => CookPickAsync("b", true, farAllowed: true))) { NeedsWindow = true },
             new("SET09c", "Client rejoins after the change to Cook Spoiling First; a new cook still takes the food outside "
                 + "the home area on both peers",
-                () => MidGameAsync(CookPickAfterRejoinAsync)) { NeedsWindow = true },
+                () => WithOrdinaryPauseAsync(() => MidGameAsync(CookPickAfterRejoinAsync))) { NeedsWindow = true },
             new("SET10b", "Client turns off Common Sense's separate meals mid-game; a meal put down on an insect-meat "
                 + "meal stacks alike",
                 () => MidGameAsync(() => MealsAsync("b", true)))
@@ -431,9 +468,13 @@ internal sealed class ModSettingsSuite : CompatSuite
         await host.InvokeAsync("pause", ct);
         await SetColonySettingsAsync(new JsonObject { ["filthTweakEnabled"] = "True" }, RealisticRooms);
         await WaitSettingAsync(RealisticRooms, "filthTweakEnabled", "True");
+        // Other cases' things in the room, near the map's centre, change its beauty as the game runs: SET05a's log is gone
+        // once its colonist has destroyed it, and a colonist who walks about drops trash now and then.
         await host.RequestAsync("destroy", "destroyed", new JsonObject
         {
-            ["names"] = new JsonArray("set02d looker"), ["if_present"] = true, ["defs"] = new JsonArray("Filth_Dirt"),
+            ["names"] = new JsonArray("set02d looker", "set05a log", "set05a destroyer", "set01f veteran", "set01f recruit",
+                "set01f rookie"),
+            ["if_present"] = true, ["defs"] = new JsonArray("Filth_Dirt", "Filth_Trash"),
         }, ct);
         // No work, so they do not clean.
         await host.RequestAsync("colonist", "spawned", new JsonObject
@@ -443,6 +484,10 @@ internal sealed class ModSettingsSuite : CompatSuite
         await host.RequestAsync("dirt", "dirt", new JsonObject { ["in"] = Bed, ["count"] = DirtyCells }, ct);
         // The looker came after the earlier dirt went, so with both there the dirt is this case's.
         await WaitInspect(i => Spawned(i, looker) && Count(i, "counts", "Filth_Dirt") == DirtyCells, ["Filth_Dirt"]);
+        // Stands still, so drops nothing either.
+        await client.RequestAsync("draft", "draft", new JsonObject { ["pawn"] = looker, ["drafted"] = true }, ct);
+        await WaitPeersAsync(null, [(looker, "drafter.Drafted")],
+            r => (string?)r["reads"]?[looker + ":drafter.Drafted"] == "True");
         return looker;
     }
 
@@ -477,7 +522,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         }
 
         // The need follows what the pawn sees every 150 ticks: two rounds.
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 300 }, "Ultrafast");
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 300 }, "Ultrafast");
         var later = await WaitPeersAsync(state, []);
         evidence["later"] = Arr(later);
         RequireUntweakedRoom(later, clean, evidence);
@@ -656,6 +701,11 @@ internal sealed class ModSettingsSuite : CompatSuite
             ["name"] = cutter, ["near"] = table, ["work"] = new JsonArray("Crafting", "Art"), ["only"] = true, ["joy"] = 1,
         }, ct);
         await WaitInspect(i => Spawned(i, cutter));
+        // From level 10 a skill decays every 200 ticks, at a high level by more than the chunk teaches.
+        await host.RequestAsync("skill", "skill_set", new JsonObject
+        {
+            ["pawn"] = cutter, ["skill"] = "Artistic", ["level"] = 5,
+        }, ct);
         await host.RequestAsync("add bill", "bill_added", new JsonObject
         {
             ["on"] = table, ["recipe"] = GraniteBlocks, ["pawn"] = cutter,
@@ -664,7 +714,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         var before = (await WaitPeersAsync(state, []))[0]["state"]!.AsObject();
         var after = await NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStoppedAsync("learned", new JsonObject
+            await RunAndStopAsync("learned", new JsonObject
             {
                 ["pawn"] = cutter, ["skills"] = new JsonArray("Artistic", "Crafting"), ["within"] = WorkTicks,
             }, "Ultrafast");
@@ -837,9 +887,8 @@ internal sealed class ModSettingsSuite : CompatSuite
         JsonObject[] after;
         try
         {
-            // At normal speed: a damaged item is gone after some 1500 ticks, and the pause comes a few updates late.
-            await RunUntilStoppedAsync("damaged", new JsonObject { ["thing"] = item, ["within"] = WorkTicks },
-                timeoutSeconds: 300);
+            // A damaged item is gone after some 1500 ticks, long after the stop.
+            await RunAndStopAsync("damaged", new JsonObject { ["thing"] = item, ["within"] = WorkTicks });
             after = await WaitInspect();
         }
         catch (Exception e) when (e is CaseFailure or TimeoutException)
@@ -1066,7 +1115,7 @@ internal sealed class ModSettingsSuite : CompatSuite
         // The spot moves a lord on the first tick after it came, on both peers, unless the client's setting is off.
         var moved = await NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStoppedAsync("chill spot", new JsonObject
+            await RunAndStopAsync("chill spot", new JsonObject
             {
                 ["visitor"] = visitor, ["at"] = spot, ["within"] = 600,
             }, "Ultrafast");
@@ -1082,7 +1131,7 @@ internal sealed class ModSettingsSuite : CompatSuite
     {
         return NamingDivergenceAsync(state, async () =>
         {
-            await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 120 }, "Ultrafast");
+            await RunAndStopAsync("ticks", new JsonObject { ["count"] = 120 }, "Ultrafast");
             return await WaitPeersAsync(state, []);
         });
     }
@@ -1190,7 +1239,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             }, ct);
             // A stove spawned while paused gets power once the game runs; unpowered, it offers its cook no job.
             await SpawnPowered((stove, "ElectricStove"));
-            await RunUntilStoppedAsync("powered", new JsonObject { ["thing"] = stove, ["within"] = 2500 }, "Ultrafast");
+            await RunAndStopAsync("powered", new JsonObject { ["thing"] = stove, ["within"] = 2500 }, "Ultrafast");
             // While the game ran, a pawn may have put potatoes of its own on the map, which the cook could take.
             await host.RequestAsync("destroy", "destroyed", new JsonObject
             {
@@ -1211,7 +1260,7 @@ internal sealed class ModSettingsSuite : CompatSuite
             {
                 ["on"] = stove, ["recipe"] = "CookMealSimple", ["pawn"] = cook, ["only"] = "RawPotatoes",
             }, ct);
-            var searches = await CookSearchesAsync(step, cook);
+            var searches = await NextBillSearchAsync(step, cook);
             var evidence = new JsonObject
             {
                 ["set"] = set, ["home"] = home["state"]?["home"]?.DeepClone(),
@@ -1239,37 +1288,6 @@ internal sealed class ModSettingsSuite : CompatSuite
         {
             await RestoreOnBothAsync(CommonSense, "prefer_spoiling_ingredients", preferSpoiling);
         }
-    }
-
-    // Runs the game until the cook has searched for ingredients, and returns each peer's first search since the step,
-    // host first. Different picks can desync the game before it pauses; the picks then say more than the desync.
-    private async Task<JsonObject[]> CookSearchesAsync((LogTail[] Tails, int Tick) step, string cook)
-    {
-        Exception? stopped = null;
-        try
-        {
-            await RunUntilStoppedAsync("bill search", new JsonObject
-            {
-                ["pawn"] = cook, ["since"] = step.Tick, ["within"] = WorkTicks,
-            }, "Ultrafast");
-            // At the same tick, so the client has made the host's searches too.
-            await WaitPeersAsync([], []);
-        }
-        catch (Exception e) when (e is CaseFailure or TimeoutException)
-        {
-            stopped = e;
-        }
-
-        var found = step.Tails.Select(t => BillSearches.First(t.ReadNewLines(), cook, step.Tick)).ToArray();
-        if (found is [{ } onHost, { } onClient]
-            && (stopped == null || BillSearches.Pick(onHost) != BillSearches.Pick(onClient)))
-        {
-            return [onHost, onClient];
-        }
-
-        throw new CaseFailure($"{stopped?.Message ?? "The game stopped"}; {cook}'s first search: host "
-            + $"{found[0]?.ToJsonString() ?? "none"}, client {found[1]?.ToJsonString() ?? "none"}",
-            (stopped as CaseFailure)?.Evidence);
     }
 
     private async Task SpawnRottingAsync(string name, string near, int distance, float rot)

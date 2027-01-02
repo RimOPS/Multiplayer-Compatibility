@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace LiveTests.Runner;
 
 // TODO RIMW-305: nice to have with the next update of this suite: wait and pause in one request
-// (RunUntilStoppedAsync). Don't run the suite only for this.
+// (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>
 /// Pick Up And Haul: a colonist takes several stacks into its inventory and unloads them at a stockpile, instead of
 /// carrying one stack at a time. Three things in it could split the peers. Its haul menu reads the map's shared list of
@@ -224,7 +224,7 @@ internal sealed class PickUpAndHaulSuite : CompatSuite
         }
 
         // The new client game has noted nothing from before it joined, so only what follows is compared.
-        var stored = await StoreAllAsync(items, since: (int)after[0]["state"]!["tick"]!);
+        var stored = await StoreAllAsync(items, since: await MapTickAsync());
         return new JsonObject { ["held"] = Arr(held), ["join"] = join, ["after"] = Arr(after), ["stored"] = stored };
     }
 

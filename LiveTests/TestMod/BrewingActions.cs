@@ -56,13 +56,13 @@ public static partial class Actions
         StateGroups["current_process"] = _ => CurrentProcesses();
         StateGroups["bottles"] = _ => BottlesState();
         StateGroups["open_tab"] = _ => ((MainTabWindow_Inspect)MainButtonDefOf.Inspect.TabWindow).OpenTabType?.Name;
-        StopConditions["drunk"] = request =>
+        ExactConditions["drunk"] = request =>
         {
             // The colonist carries it before drinking it, so it is looked up only once.
             var drink = NamedThing(Str(request, "drink"));
             return () => drink.Destroyed;
         };
-        StopConditions["bottled"] = request =>
+        ExactConditions["bottled"] = request =>
         {
             var def = DefDatabase<ThingDef>.GetNamed(Str(request, "def"));
             var map = Find.Maps.First();

@@ -57,7 +57,7 @@ internal sealed class RpgStyleInventorySuite : CompatSuite
     private async Task<JsonNode> DropApparelAsync()
     {
         await Invoke(client, GearTab, "InterfaceDrop", args: ["apparel"], select: "colonist", newInstance: true);
-        await RunUntilStoppedAsync("on the ground", new JsonObject { ["things"] = new JsonArray("apparel") });
+        await RunAndStopAsync("on the ground", new JsonObject { ["things"] = new JsonArray("apparel") });
         return Arr(await WaitInspect(i => Spawned(i, "apparel")));
     }
 
@@ -106,7 +106,7 @@ internal sealed class RpgStyleInventorySuite : CompatSuite
         var ordered = await WaitGearAsync(dropper);
         try
         {
-            await RunUntilStoppedAsync("on the ground", new JsonObject
+            await RunAndStopAsync("on the ground", new JsonObject
             {
                 ["things"] = new JsonArray(knife, trousers),
                 ["within"] = DropTicks,
@@ -136,7 +136,7 @@ internal sealed class RpgStyleInventorySuite : CompatSuite
         var waited = await AtOnceAsync(p => ChooseAsync(p, carrier, "ChooseDrop"));
         var dropped = await WaitGearAsync(carrier, g => (Amount(g, "under", pile) == 30) && (Amount(g, "carried", steel) == 0));
         // Both games go on from the same state, and have time to log an error.
-        await RunUntilStoppedAsync("ticks", new JsonObject { ["count"] = 60 });
+        await RunAndStopAsync("ticks", new JsonObject { ["count"] = 60 });
         return new JsonObject { ["waited"] = waited, ["dropped"] = Arr(dropped) };
     }
 
