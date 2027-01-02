@@ -30,6 +30,7 @@ public static partial class Actions
         RegisterModSettings();
         RegisterColonies();
         RegisterPatients();
+        StateGroups["medical_tab"] = MedicalTabState;
         RegisterSocial();
         RegisterSettlers();
         RegisterHauling();
