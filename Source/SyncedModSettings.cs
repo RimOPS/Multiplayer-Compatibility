@@ -285,7 +285,7 @@ internal sealed class SyncedModSettings
             if (!ReferenceEquals(record, mod._installed))
             {
                 mod._installed = record;
-                mod.WriteFields(record);
+                mod.InstallFields(record);
                 mod._installedChanged?.Invoke();
             }
         }
@@ -296,6 +296,15 @@ internal sealed class SyncedModSettings
     private object[] RecordOf(int colony)
     {
         return _colonies.TryGetValue(colony, out var record) ? record : _default;
+    }
+
+    // For the game, which only reads the fields. Everything else gets a copy, so that a change cannot reach a record.
+    private void InstallFields(object[] record)
+    {
+        for (var i = 0; i < _settings.Length; i++)
+        {
+            _settings[i].Install(record[i]);
+        }
     }
 
     private void WriteFields(object[] values)
@@ -675,7 +684,7 @@ internal sealed class SyncedModSettings
             // Always, as the window wrote the fields without Install knowing. Nothing else reads a window's own copy.
             if (!_shared)
             {
-                WriteFields(_installed);
+                InstallFields(_installed);
                 FieldsChanged();
             }
         }
@@ -949,6 +958,15 @@ internal sealed class SyncedModSettings
 
         public abstract void Write(object value);
 
+        /// <summary>
+        /// Writes a colony's value for the game, which only reads it, so the field may share it with the record. It runs
+        /// on colony switches, inside the tick, so it must be cheap.
+        /// </summary>
+        public virtual void Install(object value)
+        {
+            Write(value);
+        }
+
         /// <summary>Whether the field holds this value, or one the player cannot tell from it.</summary>
         public abstract bool Holds(object value);
 
@@ -1040,15 +1058,27 @@ internal sealed class SyncedModSettings
             return new HashSet<string>(field()).SetEquals((List<string>)value);
         }
 
-        // The number of names comes first, so that no list is an empty text, which a save may read back as none.
         public override string ToText(object value)
         {
-            var names = ((List<string>)value).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+            return NamesToText((List<string>)value);
+        }
+
+        public override bool TryParse(string text, out object value)
+        {
+            var parsed = TryParseNames(text, out var names);
+            value = names;
+            return parsed;
+        }
+
+        // The number of names comes first, so that no list is an empty text, which a save may read back as none.
+        internal static string NamesToText(IEnumerable<string> value)
+        {
+            var names = value.Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
             return names.Count.ToString(CultureInfo.InvariantCulture) + ":"
                 + string.Join(",", names.Select(Uri.EscapeDataString));
         }
 
-        public override bool TryParse(string text, out object value)
+        internal static bool TryParseNames(string text, out List<string> value)
         {
             value = null;
             var start = text?.IndexOf(':') ?? -1;
@@ -1068,6 +1098,110 @@ internal sealed class SyncedModSettings
 
             value = names;
             return true;
+        }
+    }
+
+    /// <summary>A setting that is a set of defs.</summary>
+    /// <param name="name">Its name in saves and commands.</param>
+    /// <param name="field">The field. The window gets a new set each time, as it changes the one it has.</param>
+    internal sealed class DefSetSetting<T>(string name, AccessTools.FieldRef<HashSet<T>> field) : Setting(name)
+        where T : Def, new()
+    {
+        public override object Read()
+        {
+            return new HashSet<T>(field());
+        }
+
+        public override void Write(object value)
+        {
+            field() = new HashSet<T>((HashSet<T>)value);
+        }
+
+        public override void Install(object value)
+        {
+            field() = (HashSet<T>)value;
+        }
+
+        public override bool Holds(object value)
+        {
+            return field().SetEquals((HashSet<T>)value);
+        }
+
+        public override string ToText(object value)
+        {
+            return ListSetting.NamesToText(((HashSet<T>)value).Where(d => d != null).Select(d => d.defName));
+        }
+
+        // A def that is gone, with the mod it came from, is left out.
+        public override bool TryParse(string text, out object value)
+        {
+            var parsed = ListSetting.TryParseNames(text, out var names);
+            value = parsed
+                ? names.Select(DefDatabase<T>.GetNamedSilentFail).Where(d => d != null).ToHashSet()
+                : null;
+            return parsed;
+        }
+    }
+
+    /// <summary>A setting that is a curve.</summary>
+    /// <param name="name">Its name in saves and commands.</param>
+    /// <param name="field">The field. The window gets a new curve each time, as it changes the one it has.</param>
+    internal sealed class CurveSetting(string name, AccessTools.FieldRef<SimpleCurve> field) : Setting(name)
+    {
+        public override object Read()
+        {
+            return new SimpleCurve(field().Points);
+        }
+
+        public override void Write(object value)
+        {
+            field() = new SimpleCurve(((SimpleCurve)value).Points);
+        }
+
+        public override void Install(object value)
+        {
+            field() = (SimpleCurve)value;
+        }
+
+        public override bool Holds(object value)
+        {
+            return SamePoints(field().Points, ((SimpleCurve)value).Points);
+        }
+
+        public override string ToText(object value)
+        {
+            return string.Join(";", ((SimpleCurve)value).Points.Select(p =>
+                p.x.ToString(CultureInfo.InvariantCulture) + "," + p.y.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        // A curve needs a point to have a value anywhere.
+        public override bool TryParse(string text, out object value)
+        {
+            value = null;
+            var points = new List<CurvePoint>();
+            foreach (var point in (text ?? "").Split(';'))
+            {
+                var parts = point.Split(',');
+                if (parts.Length != 2 || !TryParseFinite(parts[0], out var x) || !TryParseFinite(parts[1], out var y))
+                {
+                    return false;
+                }
+
+                points.Add(new CurvePoint(x, y));
+            }
+
+            value = new SimpleCurve(points);
+            return true;
+        }
+
+        internal static bool SamePoints(IEnumerable<CurvePoint> one, IEnumerable<CurvePoint> other)
+        {
+            return one.Select(p => p.Loc).SequenceEqual(other.Select(p => p.Loc));
+        }
+
+        private static bool TryParseFinite(string text, out float value)
+        {
+            return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value);
         }
     }
 }
