@@ -20,6 +20,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PlaceBlueprintNamed));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(PickUpAndDeliver));
         RegisterRunUntil();
+        RegisterRunAndGun();
         RegisterFixtures();
         RegisterReplaceStuff();
         RegisterDefensivePositions();
@@ -48,6 +49,7 @@ public static partial class Actions
         RegisterBrewing();
         RegisterMorePlants();
         RegisterEndangered();
+        RegisterBarriers();
         RegisterRimHud();
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeAllowedArea));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(RemoveAllowedArea));
