@@ -16,6 +16,7 @@ internal static partial class Suites
             new("erdelf.humanoidalienraces", "Humanoid Alien Races", "https://github.com/erdelf/AlienRaces")),
         VanillaFurnitureExpandedSuite.Definition,
         CommonSenseSuite.Definition,
+        PerformanceOptimizerSuite.Definition,
         SmarterConstructionSuite.Definition,
         LoadOnlySuite.Define("dubs-mint-menus", "Dubs Mint Menus; compat hands it Multiplayer's sync methods", "DMM",
             new("dubwise.dubsmintmenus", "Dubs Mint Menus", "https://github.com/Dubwise56/Dubs-Mint-Menus")),
