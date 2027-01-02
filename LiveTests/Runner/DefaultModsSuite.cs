@@ -139,6 +139,7 @@ internal sealed class DefaultModsSuite : CompatSuite
         "petetimessix.simplesidearms",
         "dhultgren.smarterconstruction",
         "mlie.roadsoftherim",
+        "jaxe.rimhud",
     ];
 
     private static ModRequirement Mod(string packageId, string name, long workshopId)

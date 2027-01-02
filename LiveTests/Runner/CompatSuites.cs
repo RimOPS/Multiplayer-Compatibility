@@ -74,6 +74,8 @@ internal static partial class Suites
         SearchAndRescueSuite.Definition,
         // Maps made during the game (RIMW-29). Its settings are in the mod-settings suite.
         GeologicalLandformsSuite.Definition,
+        // Its HUD changes a pawn's settings (RIMW-37).
+        RimHudSuite.Definition,
         // What follows a trade or a gift: four mods of the default list (RIMW-32).
         TradeSuite.Definition,
         // A player's whole mod list rather than one mod.
