@@ -388,7 +388,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
     {
         await BuildersAsync();
         await host.RequestAsync("qb build", "qb_building", new JsonObject { ["pawn"] = Novice, ["frame"] = "bed" }, ct);
-        var start = (int)(await WaitPair())[0]["game_tick"]!;
+        var start = MapTick((await WaitPair())[0]);
         var kicked = await RunUntilKickAsync(start + KickCooldownTicks);
         if (kicked == null)
         {
@@ -412,7 +412,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
         await host.InvokeAsync("resume", ct);
         try
         {
-            await WaitPair(p => p.All(v => (int?)v["game_tick"] >= (kicked + KickCooldownTicks)), 120);
+            await WaitPair(p => p.All(v => MapTick(v) >= (kicked + KickCooldownTicks)), 120);
         }
         finally
         {
@@ -437,7 +437,7 @@ internal sealed class QualityBuilderSuite : CompatSuite
                     return tick;
                 }
 
-                if ((int?)(await host.SnapshotAsync(ct))["game_tick"] >= untilTick)
+                if (await MapTickAsync() >= untilTick)
                 {
                     return null;
                 }

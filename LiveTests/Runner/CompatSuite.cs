@@ -542,56 +542,69 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     }
 
     /// <summary>
-    /// A step of a bill case, taken with the game paused: each peer's log from now, host first, and the host's tick.
+    /// The tick of a map's own clock, or of the first map's without an ID. What a mod or the test mod notes in the game's
+    /// tick has the time of this clock. With async time the "game_tick" of a snapshot and the "tick" of a state report can
+    /// be the world's, which runs ahead while a fight holds the map at normal speed.
+    /// </summary>
+    protected static int MapTick(JsonObject snapshot, int? map = null)
+    {
+        var maps = snapshot["maps"]!.AsArray();
+        return (int)(map == null ? maps[0] : maps.Single(m => (int)m!["id"]! == map))!["ticks"]!;
+    }
+
+    /// <summary>The <see cref="MapTick"/> of the host's game now, for a step that starts in the paused game.</summary>
+    protected async Task<int> MapTickAsync()
+    {
+        return MapTick(await host.SnapshotAsync(ct));
+    }
+
+    // How long a worker may take to its next ingredient search, in ticks.
+    private const int BillWorkTicks = 10800;
+
+    /// <summary>
+    /// A step of a bill case, taken with the game paused: each peer's log from now, host first, and the map's tick.
     /// Only searches at or after the tick count, so nothing logged before the step can stand in for a search after it.
     /// </summary>
     protected async Task<(LogTail[] Tails, int Tick)> BillSearchCheckpointAsync()
     {
         LogTail[] tails = [new LogTail(host.LogPath), new LogTail(client.LogPath)];
-        return (tails, (int)(await host.SnapshotAsync(ct))["game_tick"]!);
+        return (tails, await MapTickAsync());
     }
 
-    // TODO RIMW-295: suites move to RunAndStopAsync, which waits and pauses in one request.
     /// <summary>
-    /// Runs the game until each peer logs the worker's first ingredient search since the step that found ingredients
-    /// and that the game tick or a command ran, not a player's interface, then pauses; a search a paused command runs
-    /// counts too. Returns the host's bill_search event, then the client's (see <see cref="BillSearches"/>). Reading
-    /// the search itself, rather than the worker's job once the game pauses, keeps what a case judges the same however
-    /// far the game runs before it pauses, or a desync stops it.
+    /// Runs the paused game until the worker's first ingredient search since the step that found ingredients and that the
+    /// game tick or a command ran, not a player's interface; a search a paused command runs counts too. Returns the host's
+    /// bill_search event, then the client's (see <see cref="BillSearches"/>). Reading the search itself, rather than the
+    /// worker's job once the game pauses, keeps what a case judges the same however far the game runs before it pauses.
+    /// Two picks that differ are returned also when a desync stopped the game, as the picks say more.
     /// </summary>
-    protected async Task<JsonObject[]> NextBillSearchAsync((LogTail[] Tails, int Tick) step, string worker,
-        int timeoutSeconds)
+    protected async Task<JsonObject[]> NextBillSearchAsync((LogTail[] Tails, int Tick) step, string worker)
     {
-        var found = new JsonObject?[2];
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        await host.InvokeAsync("resume", ct);
+        Exception? stopped = null;
         try
         {
-            while (true)
+            await RunAndStopAsync("bill search", new JsonObject
             {
-                for (var i = 0; i < 2; i++)
-                {
-                    found[i] ??= BillSearches.First(step.Tails[i].ReadNewLines(), worker, step.Tick);
-                }
-
-                if ((found[0] != null) && (found[1] != null))
-                {
-                    return [found[0]!, found[1]!];
-                }
-
-                if (DateTime.UtcNow >= deadline)
-                {
-                    throw new CaseFailure($"{worker} searched for no ingredients in {timeoutSeconds} s: host "
-                        + $"{found[0]?.ToJsonString() ?? "none"}, client {found[1]?.ToJsonString() ?? "none"}");
-                }
-
-                await Task.Delay(50, ct);
-            }
+                ["pawn"] = worker, ["since"] = step.Tick, ["within"] = BillWorkTicks,
+            });
+            // At the same tick, so the client has made the host's searches too.
+            await WaitPeersAsync([], []);
         }
-        finally
+        catch (Exception e) when (e is CaseFailure or TimeoutException)
         {
-            await host.InvokeAsync("pause", ct);
+            stopped = e;
         }
+
+        var found = step.Tails.Select(t => BillSearches.First(t.ReadNewLines(), worker, step.Tick)).ToArray();
+        if (found is [{ } onHost, { } onClient]
+            && (stopped == null || BillSearches.Pick(onHost) != BillSearches.Pick(onClient)))
+        {
+            return [onHost, onClient];
+        }
+
+        throw new CaseFailure($"{stopped?.Message ?? "The game stopped"}; {worker}'s first search: host "
+            + $"{found[0]?.ToJsonString() ?? "none"}, client {found[1]?.ToJsonString() ?? "none"}",
+            (stopped as CaseFailure)?.Evidence);
     }
 
     /// <summary>A component's saved XML in a state report, from every map, the game and the world.</summary>

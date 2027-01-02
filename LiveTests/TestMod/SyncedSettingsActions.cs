@@ -109,9 +109,10 @@ public static partial class Actions
     /// full name of its Mod class, for a mod with several, and "window" a name in SettingsWindows, for settings in another
     /// window. "steps" lists what to do, one step in each draw: "control" is the start of a control's label, or "slider 3"
     /// for the third slider the window draws, for one without a label, and "value" what it gives the window, a bool for a
-    /// checkbox, a number for a slider and true for a radio button. With the value true, "tab General" opens the tab with
-    /// that label, "row Lake" clicks a table's row by its whole label, "button Reset" clicks the button whose label starts
-    /// so, "dialog" answers a message box with its first button, and "menu Low" chooses that option of an open menu.
+    /// checkbox, a number for a slider and true for a radio button. "field Size" types a number into the field whose whole
+    /// label, drawn just before it, is Size. With the value true, "tab General" opens the tab with that label, "row Lake"
+    /// clicks a table's row by its whole label, "button Reset" clicks the button whose label starts so, "dialog" answers a
+    /// message box with its first button, and "menu Low" chooses that option of an open menu.
     /// "idle" is how many more times the window then draws untouched, and with "hold" the mouse button counts as held until
     /// the window closes, as in a slider's drag. "state" is a state request, answered as "at_close" right after the window
     /// closed, before any command it sent can run. For example {"mod": "author.mymod", "steps":
@@ -203,6 +204,9 @@ public static partial class Actions
         GuiHarmony.Patch(AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonText),
             [typeof(Rect), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(TextAnchor?)]),
             postfix: new HarmonyMethod(typeof(Actions), nameof(UseButton)));
+        GuiHarmony.Patch(AccessTools.FirstMethod(typeof(Widgets), m => m.Name == nameof(Widgets.TextFieldNumeric))
+                .MakeGenericMethod(typeof(float)),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(UseNumberField)));
         controlsHooked = true;
     }
 
@@ -275,6 +279,17 @@ public static partial class Actions
         {
             ControlsUsed.Add(new { control = $"{settingRow} {label}" });
             __result = true;
+        }
+    }
+
+    // The text goes with the number, as when a player has typed all of it.
+    private static void UseNumberField(ref float val, ref string buffer)
+    {
+        if (lastLabel != null && TakeStep("field " + lastLabel, out var value, whole: true))
+        {
+            ControlsUsed.Add(new { control = "field " + lastLabel, before = val, after = value.GetSingle() });
+            val = value.GetSingle();
+            buffer = val.ToString();
         }
     }
 
