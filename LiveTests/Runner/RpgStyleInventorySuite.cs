@@ -84,7 +84,7 @@ internal sealed class RpgStyleInventorySuite : CompatSuite
         await OpenMenuAsync(client, wearer, shirt);
         await OpenMenuAsync(host, wearer, shirt);
         var waited = await AtOnceAsync(p => ChooseAsync(p, wearer, "ChooseForce"));
-        var forced = await WaitGearAsync(wearer, g => TimesForced(g, shirt) > 0);
+        var forced = await WaitGearAsync(wearer, g => TimesForced(g, shirt) == 1);
         await OpenMenuAsync(client, wearer, shirt);
         await ChooseAsync(client, wearer, "ChooseClearForced");
         var cleared = await WaitGearAsync(wearer, NothingForced);
@@ -140,20 +140,28 @@ internal sealed class RpgStyleInventorySuite : CompatSuite
         return new JsonObject { ["waited"] = waited, ["dropped"] = Arr(dropped) };
     }
 
-    // Both players act before either game has the other's command.
+    // Both menus offer the original action. The host must choose before processing the client's order.
     private async Task<JsonNode> AtOnceAsync(Func<Peer, Task> act)
     {
+        var before = await ReceivedSyncsAsync();
         await host.EventAsync("hold commands", "commands_held", ct);
         await act(client);
+        // The hold ends as soon as the host's own command arrives. Wait for delivery, not execution.
+        await Until(async () => (await ReceivedSyncsAsync()) > before, 10,
+            "The host did not receive the client's gear command during the hold");
         await act(host);
         JsonNode? waited = null;
         await Until(async () => (waited = (await host.EventAsync("held commands", "held_commands", ct))["waited"]?.DeepClone()) != null, 25,
             "The host's game did not go on");
         await BothHaveAsync();
-        // The server decides whose command comes first.
-        return (waited is JsonArray order) && order.Select(w => (string?)w).Order().SequenceEqual(["other", "own"])
+        return (waited is JsonArray order) && order.Select(w => (string?)w).SequenceEqual(["other", "own"])
             ? waited
             : throw new CaseFailure("The two players did not act at once: " + waited?.ToJsonString());
+    }
+
+    private async Task<int> ReceivedSyncsAsync()
+    {
+        return (int?)((await host.SnapshotAsync(ct))["received_command_types"]?["Sync"]) ?? 0;
     }
 
     private async Task<JsonObject[]> DressAsync(string name)
