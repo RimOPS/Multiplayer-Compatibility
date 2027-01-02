@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections;
 using System.Linq;
 using HarmonyLib;
 using Multiplayer.API;
@@ -20,6 +21,12 @@ namespace Multiplayer.Compat
         private static AccessTools.FieldRef<ThingComp, bool> _wasInInventoryField;
         private static AccessTools.FieldRef<ThingComp, bool> _shouldUnloadField;
         private static Type _checkerType;
+
+        // The component of the thing whose row the gear tab is drawing, which is not one of the thing's own if it has none.
+        private static ThingComp _rowChecker;
+
+        // Which recipe the mod takes a kind of meal's random ingredients from, by the meal's def.
+        private static IDictionary _mealRecipes;
 
         public CommonSense(ModContentPack mod)
         {
@@ -65,7 +72,51 @@ namespace Multiplayer.Compat
                 MpCompat.RegisterLambdaDelegate(type, "Postfix", new[] { "c" }, 1);
             }
 
+            SyncSettings(mod);
+
+            // The mod picks each meal's recipe at random once, and keeps it until the game is closed. A player who joined
+            // later would pick again, with random numbers that the others don't draw.
+            var mealPatch = AccessTools.TypeByName("CommonSense.Patches.ThingMaker_MakeThing_CommonSensePatch");
+            _mealRecipes = (IDictionary)AccessTools.DeclaredField(mealPatch, "hTable").GetValue(null);
+            MpCompat.harmony.Patch(AccessTools.DeclaredMethod(mealPatch, "Postfix"),
+                prefix: new HarmonyMethod(typeof(CommonSense), nameof(ForgetMealRecipes)));
+
             LongEventHandler.ExecuteWhenFinished(LatePatch);
+        }
+
+        // Colonists, and the jobs they find, read these in the tick, from each player's own settings. The other two the mod
+        // saves stay each player's own: one only adds text to a bill's window, the other takes effect when the game starts.
+        private static void SyncSettings(ModContentPack mod)
+        {
+            var settings = AccessTools.TypeByName("CommonSense.Settings");
+            var flags = new[]
+            {
+                "separate_meals", "odd_is_normal", "fulfill_outdoors", "clean_before_work", "clean_after_tending",
+                "calculate_full_path", "add_meal_ingredients", "hauling_over_bills", "drugs_use_potential_mood", "adv_cleaning",
+                "adv_haul_all_ings", "prefer_spoiling_ingredients", "prefer_spoiling_meals", "gui_manual_unload",
+                "put_back_to_inv", "pick_proper_amount", "fun_police", "skip_snow_clean", "give_sick_joy_drugs",
+                "social_relax_economy", "adv_cleaning_ingest", "mood_regen", "safe_wander", "polite_wander", "ingest_any_drugs",
+                "clean_gizmo", "meditation_economy", "adv_respect_capacity",
+            };
+            var numbers = new[] { "op_clean_num", "adv_clean_num", "doc_clean_num" };
+            SyncedModSettings.Register(mod, AccessTools.TypeByName("CommonSense.CommonSense"),
+            [
+                .. flags.Select(name => Setting<bool>(settings, name)),
+                .. numbers.Select(name => Setting<int>(settings, name)),
+            ]);
+        }
+
+        private static SyncedModSettings.Setting Setting<T>(Type settings, string name) where T : struct, IConvertible
+        {
+            return new SyncedModSettings.Setting<T>(name, AccessTools.StaticFieldRefAccess<T>(AccessTools.DeclaredField(settings, name)));
+        }
+
+        private static void ForgetMealRecipes()
+        {
+            if (MP.IsInMultiplayer)
+            {
+                _mealRecipes.Clear();
+            }
         }
 
         private static void LatePatch()
@@ -73,7 +124,7 @@ namespace Multiplayer.Compat
             // Watch unload bool changes
             MpCompat.harmony.Patch(AccessTools.Method("CommonSense.Utility:DrawThingRow"),
                 prefix: new HarmonyMethod(typeof(CommonSense), nameof(CommonSensePatchPrefix)),
-                postfix: new HarmonyMethod(typeof(CommonSense), nameof(CommonSensePatchPostfix)));
+                finalizer: new HarmonyMethod(typeof(CommonSense), nameof(CommonSensePatchFinalizer)));
         }
 
         private static void CommonSensePatchPrefix(Thing thing, ref bool __state)
@@ -86,14 +137,19 @@ namespace Multiplayer.Compat
                 return;
 
             __state = true;
+            // The row changes the component it asks for itself, so it must get the watched one.
+            _rowChecker = comp;
             MP.WatchBegin();
             shouldUnloadSyncField.Watch(comp);
         }
 
-        private static void CommonSensePatchPostfix(bool __state)
+        private static void CommonSensePatchFinalizer(bool __state)
         {
             if (__state)
+            {
+                _rowChecker = null;
                 MP.WatchEnd();
+            }
         }
 
         private static void RpgStyleCompatPrefix(ref object _____instance)
@@ -114,7 +170,13 @@ namespace Multiplayer.Compat
             }
 
             var existing = withComps.AllComps.FirstOrDefault(c => c.GetType() == _checkerType);
-            if (existing == null)
+            if (existing == null && _rowChecker?.parent == withComps)
+            {
+                existing = _rowChecker;
+                _shouldUnloadField(existing) |= InitShouldUnload;
+                _wasInInventoryField(existing) |= InitWasInInventory;
+            }
+            else if (existing == null)
             {
                 existing = (ThingComp)Activator.CreateInstance(_checkerType);
                 existing.parent = withComps;
@@ -139,7 +201,10 @@ namespace Multiplayer.Compat
             {
                 // Get existing or create a new comp
                 var parent = sync.Read<Thing>();
-                thing = getCompUnlockerCheckerMethod(parent, false, sync.Read<bool>());
+                var wasInInventory = sync.Read<bool>();
+                // Gone from the pawn when an overloaded one's unload is cancelled: the tab drops the thing first, which
+                // also takes the mark off.
+                thing = parent == null ? null : getCompUnlockerCheckerMethod(parent, false, wasInInventory);
             }
         }
     }

@@ -6,39 +6,6 @@ namespace LiveTests.Runner;
 // One suite per mod Multiplayer Compatibility patches, most popular first (COMPAT-COVERAGE.md). A suite without its
 // own cases still checks that compat initializes for the mod on both peers and logs no error while patching it.
 
-/// <summary>Common Sense: the "clean before cooking" toggle every bill workbench gets.</summary>
-internal sealed class CommonSenseSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
-{
-    public static readonly SuiteDefinition Definition = MultiplayerSuite.Define("common-sense", "Common Sense workbench cleaning toggle",
-        [new("avilmask.commonsense", "Common Sense", "https://steamcommunity.com/sharedfiles/filedetails/?id=1561769193"), Compat],
-        (h, c, t) => new CommonSenseSuite(h, c, t));
-
-    protected override string Prefix => "CS";
-    protected override string[] CompatFor => ["avilmask.commonsense"];
-
-    protected override IEnumerable<ModCase> ModCases() =>
-    [
-        new("CS01", "Synchronized stove", () => Spawn(("stove", "FueledStove"))),
-        // Saved only when off: the default is on.
-        new("CS02", "Client turns cleaning off", async () =>
-        {
-            await PressLabel(client, "stove", "DoCleanCompToggleLabel");
-            return Arr(await WaitThings(t => Value(t["stove"], "active") == "False"));
-        }),
-        new("CS03", "Host turns cleaning back on", async () =>
-        {
-            await PressLabel(host, "stove", "DoCleanCompToggleLabel");
-            return Arr(await WaitThings(t => Value(t["stove"], "active") == null));
-        }),
-        new("CS04", "Save/reload keeps the toggle", async () =>
-        {
-            await PressLabel(client, "stove", "DoCleanCompToggleLabel");
-            await WaitThings(t => Value(t["stove"], "active") == "False");
-            return await SaveReloadKeeps(("stove", "active"));
-        }),
-    ];
-}
-
 // TODO RIMW-312: nice to have with the next update of this suite: wait and pause in one request
 // (RunAndStopAsync). Don't run the suite only for this.
 /// <summary>Smarter Construction: its random construction order and caches, while colonists build.</summary>
